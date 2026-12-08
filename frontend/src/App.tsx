@@ -286,6 +286,8 @@ export function App() {
       >
         <ControlPanel
           t={t}
+          feedMode={feedMode}
+          onFeedModeChange={setFeedMode}
           uploadedMedia={uploadedMedia}
           onFileSelected={handleFileSelected}
           isPatrolling={isPatrolling}

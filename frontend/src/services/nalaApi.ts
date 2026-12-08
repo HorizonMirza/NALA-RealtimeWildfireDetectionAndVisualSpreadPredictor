@@ -287,11 +287,81 @@ export function subscribeTelemetryStream(
   };
 }
 
+export interface InferenceParams {
+  conf: number;
+  iou: number;
+  windowFrames: number;
+  alpha: number;
+}
+
+export interface LiveFrameSocketHandle {
+  sendFrame: (frameBase64: string, params: InferenceParams) => boolean;
+  isBusy: () => boolean;
+  disconnect: () => void;
+}
+
 /**
- * Uploads drone video or image to FastAPI for inference (or returns mock detections).
+ * Opens a bidirectional WebSocket to FastAPI `/ws/frame` for real-time webcam YOLO26s inference.
  */
-export async function uploadMediaForDetection(file: File): Promise<{
+export function openLiveFrameInferenceSocket(
+  onUpdate: (snapshot: TelemetrySnapshot) => void
+): LiveFrameSocketHandle {
+  const frameWsUrl = WS_URL.replace(/\/ws\/telemetry\/?$/, '/ws/frame');
+  const ws = new WebSocket(frameWsUrl);
+  let awaitingResponse = false;
+
+  ws.onmessage = (event) => {
+    awaitingResponse = false;
+    try {
+      const parsed = JSON.parse(event.data) as TelemetrySnapshot;
+      onUpdate(parsed);
+    } catch (err) {
+      console.error('[NALA] Invalid frame inference JSON:', err);
+    }
+  };
+
+  ws.onerror = () => {
+    awaitingResponse = false;
+  };
+
+  return {
+    sendFrame: (frameBase64: string, params: InferenceParams) => {
+      if (ws.readyState !== WebSocket.OPEN || awaitingResponse) return false;
+      awaitingResponse = true;
+      ws.send(
+        JSON.stringify({
+          frame: frameBase64,
+          conf: params.conf,
+          iou: params.iou,
+          windowFrames: params.windowFrames,
+          alpha: params.alpha,
+        })
+      );
+      return true;
+    },
+    isBusy: () => awaitingResponse,
+    disconnect: () => {
+      awaitingResponse = false;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.close();
+      }
+    },
+  };
+}
+
+/**
+ * Uploads drone video or image to FastAPI for YOLO26s + Optical Flow inference (or returns mock detections).
+ */
+export async function uploadMediaForDetection(
+  file: File,
+  params?: InferenceParams
+): Promise<{
   detections: DetectionBox[];
+  logs?: TelemetryLogEvent[];
+  expandingHotspots?: number;
+  totalEvents?: number;
+  wind?: WindVector;
+  hasTrackedVideo?: boolean;
   message: string;
 }> {
   if (USE_MOCK) {
@@ -304,6 +374,12 @@ export async function uploadMediaForDetection(file: File): Promise<{
 
   const formData = new FormData();
   formData.append('file', file);
+  if (params) {
+    formData.append('conf', String(params.conf));
+    formData.append('iou', String(params.iou));
+    formData.append('window_frames', String(params.windowFrames));
+    formData.append('alpha', String(params.alpha));
+  }
 
   const response = await fetch(`${API_BASE_URL}/api/detect/upload`, {
     method: 'POST',

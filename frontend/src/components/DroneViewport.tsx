@@ -28,6 +28,7 @@ interface DroneViewportProps {
   wind: WindVector;
   spreadWindowFrames: number;
   windAlpha: number;
+  onWebcamFrame?: (frameBase64: string) => void;
   t?: TranslationStrings;
   className?: string;
 }
@@ -184,6 +185,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       wind,
       spreadWindowFrames,
       windAlpha,
+      onWebcamFrame,
       t,
       className = 'md:col-span-2 lg:col-span-6',
     },
@@ -245,6 +247,26 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         videoEl.srcObject = null;
       }
     }, [webcamStream, webcamActive]);
+
+    // Capture webcam frames at ~10 FPS for live FastAPI YOLO26s WebSocket inference
+    useEffect(() => {
+      if (!webcamActive || !onWebcamFrame) return;
+      const captureCanvas = document.createElement('canvas');
+      captureCanvas.width = 640;
+      captureCanvas.height = 360;
+      const ctx = captureCanvas.getContext('2d');
+      if (!ctx) return;
+
+      const intervalId = window.setInterval(() => {
+        const videoEl = webcamVideoRef.current;
+        if (!videoEl || videoEl.readyState < 2) return;
+        ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+        const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.72);
+        onWebcamFrame(dataUrl);
+      }, 100);
+
+      return () => window.clearInterval(intervalId);
+    }, [webcamActive, onWebcamFrame]);
 
     useEffect(() => {
       const container = containerRef.current;

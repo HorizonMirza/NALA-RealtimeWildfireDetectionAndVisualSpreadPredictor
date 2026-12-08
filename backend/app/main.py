@@ -1,23 +1,51 @@
-import asyncio
+import base64
 import csv
 import io
+import json
+import math
 import os
-import random
+import tempfile
+import time
+from collections import defaultdict, deque
 from datetime import datetime
-from typing import List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect
+import cv2
+import numpy as np
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
+
+from app.spread_tracker import (
+    classify_wind_strength,
+    estimate_smoke_wind,
+    process_video_with_spread,
+)
+
+load_dotenv()
+
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_WEIGHTS = BACKEND_ROOT / "models" / "yolo26s_best.pt"
+WEIGHTS_PATH = Path(os.getenv("MODEL_WEIGHTS_PATH", str(DEFAULT_WEIGHTS)))
+if not WEIGHTS_PATH.is_absolute():
+    WEIGHTS_PATH = (BACKEND_ROOT / WEIGHTS_PATH).resolve()
+
+OUTPUTS_DIR = BACKEND_ROOT / "outputs"
+OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+LAST_TRACKED_VIDEO = OUTPUTS_DIR / "last_tracked.mp4"
 
 app = FastAPI(
     title="NALA Wildfire Detection & Visual Spread Predictor API",
-    version="0.1.0",
-    description="FastAPI + WebSocket backend scaffold ready for trained wildfire/smoke detection weights.",
+    version="1.0.0",
+    description="FastAPI + WebSocket inference server powered by YOLO26s + Farneback Optical Flow.",
 )
 
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+cors_origins = os.getenv(
+    "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://10.10.5.29:5173"
+).split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in cors_origins if origin.strip()],
@@ -25,6 +53,55 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_MODEL = None
+
+
+def get_model():
+    """Lazily load YOLO26s weights so health check remains fast and clean."""
+    global _MODEL
+    if _MODEL is None:
+        if not WEIGHTS_PATH.exists():
+            raise RuntimeError(
+                f"Model weights not found at {WEIGHTS_PATH}. Place yolo26s_best.pt in backend/models/."
+            )
+        from ultralytics import YOLO
+
+        _MODEL = YOLO(str(WEIGHTS_PATH))
+    return _MODEL
+
+
+def vector_to_wind(vx: Optional[float], vy: Optional[float]) -> Dict[str, Any]:
+    if vx is None or vy is None:
+        return {
+            "directionLabel": "N",
+            "degrees": 0,
+            "speedKmh": 0,
+            "spreadRisk": "LOW",
+            "known": False,
+        }
+    mag = math.hypot(vx, vy)
+    # Canvas coords: +x is East (90°), +y is South (180°), -y is North (0°)
+    deg = (math.degrees(math.atan2(vy, vx)) + 90.0) % 360.0
+    cardinals = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    direction = cardinals[int(round(deg / 45.0)) % 8]
+    speed_kmh = max(1, min(60, int(round(mag * 6.0))))
+    strength = classify_wind_strength(mag)
+    spread_risk = "EXTREME" if strength == "Strong" else "HIGH" if strength == "Moderate" else "MODERATE"
+    return {
+        "directionLabel": direction,
+        "degrees": int(round(deg)),
+        "speedKmh": speed_kmh,
+        "spreadRisk": spread_risk,
+        "known": True,
+    }
+
+
+def normalize_class(raw_name: str) -> str:
+    lower = raw_name.strip().lower()
+    if "fire" in lower or "flame" in lower:
+        return "fire"
+    return "smoke"
 
 
 class BBox(BaseModel):
@@ -37,83 +114,261 @@ class BBox(BaseModel):
 class DetectionBox(BaseModel):
     id: str
     label: str
-    classType: str  # "fire" | "smoke"
+    classType: str
     confidence: float
     bbox: BBox
     tag: Optional[str] = None
 
 
+class LogEntry(BaseModel):
+    id: str
+    timestamp: str
+    timestampSec: float
+    frameId: int
+    trackId: int
+    className: str
+    severity: str
+    message: str
+    confidence: Optional[float] = None
+
+
 class UploadDetectionResponse(BaseModel):
     detections: List[DetectionBox]
+    logs: List[LogEntry]
+    expandingHotspots: int
+    totalEvents: int
+    wind: Dict[str, Any]
+    hasTrackedVideo: bool
     message: str
 
 
-# In-memory telemetry log buffer (replace with PostgreSQL repository once DB is live)
-RECENT_LOGS = [
-    {
-        "timestamp": "14:35:14",
-        "severity": "FIRE",
-        "confidence": "92%",
-        "sector": "B4",
-        "message": "FIRE #01 [92%] HOTSPOT LOCK",
-    },
-    {
-        "timestamp": "14:35:10",
-        "severity": "SMOKE",
-        "confidence": "81%",
-        "sector": "B4",
-        "message": "SMOKE #02 [81%] PLUME DRIFT NE",
-    },
-]
+RECENT_LOGS: List[Dict[str, Any]] = []
 
 
 @app.get("/health")
 async def health_check():
-    weights_path = os.getenv("MODEL_WEIGHTS_PATH", "models/best.pt")
     return {
         "status": "ok",
         "service": "nala-backend",
-        "model_loaded": os.path.exists(weights_path),
-        "weights_path": weights_path,
+        "model_loaded": _MODEL is not None,
+        "weights_exists": WEIGHTS_PATH.exists(),
+        "weights_path": str(WEIGHTS_PATH),
     }
 
 
 @app.post("/api/detect/upload", response_model=UploadDetectionResponse)
-async def detect_upload(file: UploadFile = File(...)):
-    """
-    Placeholder inference endpoint.
-    TODO: Load trained model from backend/models/ and run real inference on uploaded bytes.
-    """
-    _content = await file.read()
-    detections = [
-        DetectionBox(
-            id="02",
-            label="SMOKE",
-            classType="smoke",
-            confidence=0.81,
-            bbox=BBox(x=0.16, y=0.09, width=0.41, height=0.44),
-        ),
-        DetectionBox(
-            id="01",
-            label="FIRE",
-            classType="fire",
-            confidence=0.92,
-            bbox=BBox(x=0.56, y=0.55, width=0.25, height=0.31),
-            tag="HOTSPOT!",
-        ),
-    ]
-    return UploadDetectionResponse(
-        detections=detections,
-        message=f"PROCESSED {file.filename or 'MEDIA'} (PLACEHOLDER INFERENCE)",
+async def detect_upload(
+    file: UploadFile = File(...),
+    conf: float = Form(0.25),
+    iou: float = Form(0.45),
+    window_frames: int = Form(30),
+    alpha: float = Form(0.70),
+):
+    model = get_model()
+    raw_bytes = await file.read()
+    filename = file.filename or "upload"
+    content_type = (file.content_type or "").lower()
+    is_video = content_type.startswith("video/") or filename.lower().endswith(
+        (".mp4", ".mov", ".avi", ".mkv", ".webm")
+    )
+    now_str = datetime.now().strftime("%H:%M:%S")
+
+    if not is_video:
+        # Image inference
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise HTTPException(status_code=400, detail="Could not decode uploaded image.")
+
+        h, w = img.shape[:2]
+        results = model.predict(source=img, conf=conf, iou=iou, verbose=False)
+        detections: List[DetectionBox] = []
+        logs: List[LogEntry] = []
+
+        if results and results[0].boxes is not None and len(results[0].boxes) > 0:
+            boxes = results[0].boxes
+            xyxy_list = boxes.xyxy.cpu().numpy()
+            confs = boxes.conf.cpu().numpy()
+            clss = boxes.cls.int().cpu().tolist()
+
+            for idx, (xyxy, score, cls_id) in enumerate(zip(xyxy_list, confs, clss), start=1):
+                x1, y1, x2, y2 = xyxy
+                cls_raw = str(model.names[cls_id])
+                cls_type = normalize_class(cls_raw)
+                label = "FIRE" if cls_type == "fire" else "SMOKE"
+                det_id = f"{idx:02d}"
+                detections.append(
+                    DetectionBox(
+                        id=det_id,
+                        label=label,
+                        classType=cls_type,
+                        confidence=round(float(score), 3),
+                        bbox=BBox(
+                            x=max(0.0, float(x1) / w),
+                            y=max(0.0, float(y1) / h),
+                            width=max(0.001, float(x2 - x1) / w),
+                            height=max(0.001, float(y2 - y1) / h),
+                        ),
+                        tag="HOTSPOT!" if cls_type == "fire" else None,
+                    )
+                )
+                entry = LogEntry(
+                    id=f"img-{int(time.time() * 1000)}-{idx}",
+                    timestamp=now_str,
+                    timestampSec=0.0,
+                    frameId=0,
+                    trackId=idx,
+                    className="Fire" if cls_type == "fire" else "Smoke",
+                    severity=cls_type,
+                    message=f"{label} #{det_id} [{int(float(score) * 100)}%] DETECTED",
+                    confidence=round(float(score), 3),
+                )
+                logs.append(entry)
+
+        RECENT_LOGS[:] = [l.model_dump() for l in logs]
+        fire_count = sum(1 for d in detections if d.classType == "fire")
+        return UploadDetectionResponse(
+            detections=detections,
+            logs=logs,
+            expandingHotspots=fire_count,
+            totalEvents=len(detections),
+            wind=vector_to_wind(None, None),
+            hasTrackedVideo=False,
+            message=f"YOLO26s DETECTED {len(detections)} OBJECT(S) IN {filename.upper()}",
+        )
+
+    # Video inference via spread_tracker.process_video_with_spread
+    suffix = Path(filename).suffix or ".mp4"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(raw_bytes)
+        tmp_video_path = tmp.name
+
+    out_json_path = OUTPUTS_DIR / "last_alerts.json"
+    try:
+        process_video_with_spread(
+            model_path=str(WEIGHTS_PATH),
+            video_path=tmp_video_path,
+            output_video_path=str(LAST_TRACKED_VIDEO),
+            output_json_path=str(out_json_path),
+            conf=conf,
+            iou=iou,
+            window_frames=window_frames,
+            alpha=alpha,
+            show_live=False,
+            save_video=True,
+        )
+
+        # Also extract representative first detected frame boxes for immediate overlay
+        alert_records: List[Dict[str, Any]] = []
+        if out_json_path.exists():
+            alert_records = json.loads(out_json_path.read_text(encoding="utf-8"))
+
+        logs = []
+        expanding_ids = set()
+        latest_wind = vector_to_wind(None, None)
+
+        for idx, rec in enumerate(alert_records[:120]):
+            cls_raw = str(rec.get("class_name", "fire"))
+            cls_type = normalize_class(cls_raw)
+            status = str(rec.get("status", "Detected"))
+            tid = int(rec.get("track_id", idx + 1))
+            if status == "Expanding":
+                expanding_ids.add(tid)
+            logs.append(
+                LogEntry(
+                    id=f"vid-{idx}",
+                    timestamp=now_str,
+                    timestampSec=float(rec.get("timestamp_sec", 0.0)),
+                    frameId=int(rec.get("frame_id", idx)),
+                    trackId=tid,
+                    className="Fire" if cls_type == "fire" else "Smoke",
+                    severity=cls_type,
+                    message=f"{cls_type.upper()} #{tid:02d} [{status.upper()}]",
+                    confidence=float(rec.get("confidence", 0.0)),
+                )
+            )
+
+        # Extract wind from last record if present
+        for rec in reversed(alert_records):
+            if rec.get("wind_vx") is not None and rec.get("wind_vy") is not None:
+                latest_wind = vector_to_wind(float(rec["wind_vx"]), float(rec["wind_vy"]))
+                break
+
+        RECENT_LOGS[:] = [l.model_dump() for l in logs]
+
+        # Run single-frame detection on first frame for initial canvas boxes
+        detections = []
+        cap = cv2.VideoCapture(tmp_video_path)
+        ok, first_frame = cap.read()
+        cap.release()
+        if ok and first_frame is not None:
+            fh, fw = first_frame.shape[:2]
+            res = model.predict(source=first_frame, conf=conf, iou=iou, verbose=False)
+            if res and res[0].boxes is not None:
+                for idx, (xyxy, score, cls_id) in enumerate(
+                    zip(
+                        res[0].boxes.xyxy.cpu().numpy(),
+                        res[0].boxes.conf.cpu().numpy(),
+                        res[0].boxes.cls.int().cpu().tolist(),
+                    ),
+                    start=1,
+                ):
+                    x1, y1, x2, y2 = xyxy
+                    cls_type = normalize_class(str(model.names[cls_id]))
+                    detections.append(
+                        DetectionBox(
+                            id=f"{idx:02d}",
+                            label="FIRE" if cls_type == "fire" else "SMOKE",
+                            classType=cls_type,
+                            confidence=round(float(score), 3),
+                            bbox=BBox(
+                                x=max(0.0, float(x1) / fw),
+                                y=max(0.0, float(y1) / fh),
+                                width=max(0.001, float(x2 - x1) / fw),
+                                height=max(0.001, float(y2 - y1) / fh),
+                            ),
+                            tag="HOTSPOT!" if cls_type == "fire" else None,
+                        )
+                    )
+
+        return UploadDetectionResponse(
+            detections=detections,
+            logs=list(reversed(logs))[:100],
+            expandingHotspots=len(expanding_ids),
+            totalEvents=len(alert_records),
+            wind=latest_wind,
+            hasTrackedVideo=LAST_TRACKED_VIDEO.exists(),
+            message=f"TRACKED {len(alert_records)} EVENTS IN {filename.upper()}",
+        )
+    finally:
+        if os.path.exists(tmp_video_path):
+            os.remove(tmp_video_path)
+
+
+@app.get("/api/export/video")
+async def export_tracked_video():
+    if not LAST_TRACKED_VIDEO.exists():
+        raise HTTPException(status_code=404, detail="No tracked video available yet.")
+    return FileResponse(
+        path=str(LAST_TRACKED_VIDEO),
+        media_type="video/mp4",
+        filename="nala-tracked-video.mp4",
     )
 
 
 @app.get("/api/export/log")
 async def export_telemetry_log():
     buffer = io.StringIO()
-    writer = csv.DictWriter(
-        buffer, fieldnames=["timestamp", "severity", "confidence", "sector", "message"]
-    )
+    fieldnames = [
+        "timestampSec",
+        "frameId",
+        "trackId",
+        "className",
+        "timestamp",
+        "confidence",
+        "message",
+    ]
+    writer = csv.DictWriter(buffer, fieldnames=fieldnames, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(RECENT_LOGS)
     buffer.seek(0)
@@ -124,65 +379,159 @@ async def export_telemetry_log():
     )
 
 
-@app.websocket("/ws/telemetry")
-async def telemetry_websocket(websocket: WebSocket):
+@app.websocket("/ws/frame")
+async def live_frame_inference(websocket: WebSocket):
     """
-    Real-time telemetry & detection WebSocket stream matching frontend TelemetrySnapshot contract.
+    Receives base64 JPEG webcam frames + slider parameters from the browser,
+    runs real YOLO26s tracking + Farneback Optical Flow wind estimation,
+    and returns normalized bounding boxes + telemetry JSON.
     """
     await websocket.accept()
-    active_hotspots = 27
-    total_events = 347
-    wind_deg = 45
-    wind_speed = 18
+    model = get_model()
+
+    fire_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=30))
+    wind_history: deque = deque(maxlen=15)
+    prev_gray = None
+    frame_idx = 0
+    total_events = 0
+    t_start = time.perf_counter()
+    t_prev = t_start
 
     try:
         while True:
-            wind_deg = (wind_deg + random.randint(-6, 6)) % 360
-            wind_speed = max(10, min(34, wind_speed + random.randint(-2, 2)))
-            total_events += 1
-            fire_conf = round(random.uniform(0.86, 0.96), 2)
-            smoke_conf = round(random.uniform(0.75, 0.89), 2)
-            now_str = datetime.now().strftime("%H:%M:%S")
+            raw_msg = await websocket.receive_json()
+            frame_b64 = raw_msg.get("frame", "")
+            conf = float(raw_msg.get("conf", 0.25))
+            iou = float(raw_msg.get("iou", 0.45))
+            window_frames = max(5, int(raw_msg.get("windowFrames", 30)))
+            alpha = float(raw_msg.get("alpha", 0.70))
 
-            payload = {
-                "activeHotspots": active_hotspots,
-                "totalEvents": total_events,
-                "riskLevel": "EXTREME" if fire_conf > 0.88 else "HIGH",
-                "fps": 30,
-                "resolution": "1080P",
-                "wind": {
-                    "directionLabel": "NE",
-                    "degrees": wind_deg,
-                    "speedKmh": wind_speed,
-                    "spreadRisk": "EXTREME" if wind_speed >= 24 else "HIGH",
-                },
-                "detections": [
-                    {
-                        "id": "02",
-                        "label": "SMOKE",
-                        "classType": "smoke",
-                        "confidence": smoke_conf,
-                        "bbox": {"x": 0.16, "y": 0.09, "width": 0.41, "height": 0.44},
-                    },
-                    {
-                        "id": "01",
-                        "label": "FIRE",
-                        "classType": "fire",
-                        "confidence": fire_conf,
-                        "bbox": {"x": 0.56, "y": 0.55, "width": 0.25, "height": 0.31},
-                        "tag": "HOTSPOT!",
-                    },
-                ],
-                "newLogEvent": {
-                    "id": f"ws-{total_events}",
-                    "timestamp": now_str,
-                    "severity": "fire",
-                    "message": f"FIRE #01 [{int(fire_conf * 100)}%] LIVE BACKEND STREAM",
-                    "confidence": fire_conf,
-                    "sector": "B4",
-                },
-            }
-            await websocket.send_json(payload)
-            await asyncio.sleep(2.5)
+            if not frame_b64:
+                continue
+            if "," in frame_b64:
+                frame_b64 = frame_b64.split(",", 1)[1]
+
+            img_bytes = base64.b64decode(frame_b64)
+            arr = np.frombuffer(img_bytes, dtype=np.uint8)
+            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if frame is None:
+                continue
+
+            h, w = frame.shape[:2]
+            curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+            results = model.track(
+                source=frame,
+                tracker="botsort.yaml",
+                conf=conf,
+                iou=iou,
+                persist=True,
+                verbose=False,
+            )
+
+            smoke_boxes = []
+            detections_payload: List[Dict[str, Any]] = []
+            expanding_count = 0
+            new_log_event = None
+
+            if results and results[0].boxes is not None and len(results[0].boxes) > 0:
+                boxes = results[0].boxes
+                xyxy_list = boxes.xyxy.cpu().numpy()
+                xywh_list = boxes.xywh.cpu().numpy()
+                confs = boxes.conf.cpu().numpy()
+                clss = boxes.cls.int().cpu().tolist()
+                ids = (
+                    boxes.id.int().cpu().tolist()
+                    if boxes.id is not None
+                    else list(range(1, len(clss) + 1))
+                )
+
+                for xyxy, xywh, score, cls_id, track_id in zip(
+                    xyxy_list, xywh_list, confs, clss, ids
+                ):
+                    x1, y1, x2, y2 = map(int, xyxy)
+                    xc, yc, bw, bh = xywh
+                    cls_type = normalize_class(str(model.names[cls_id]))
+                    label = "FIRE" if cls_type == "fire" else "SMOKE"
+                    if cls_type == "smoke":
+                        smoke_boxes.append((x1, y1, x2, y2))
+
+                    tag = None
+                    if cls_type == "fire":
+                        hist = fire_history[track_id]
+                        if hist.maxlen != window_frames:
+                            fire_history[track_id] = deque(hist, maxlen=window_frames)
+                            hist = fire_history[track_id]
+                        area = float(bw * bh)
+                        hist.append((float(xc), float(yc), area))
+                        if len(hist) >= min(window_frames, 8):
+                            _x0, _y0, a0 = hist[0]
+                            growth = ((area - a0) / max(a0, 1.0)) * 100.0
+                            if growth > 10.0:
+                                expanding_count += 1
+                                tag = "EXPANDING"
+
+                    detections_payload.append(
+                        {
+                            "id": f"{track_id:02d}",
+                            "label": label,
+                            "classType": cls_type,
+                            "confidence": round(float(score), 3),
+                            "bbox": {
+                                "x": max(0.0, float(x1) / w),
+                                "y": max(0.0, float(y1) / h),
+                                "width": max(0.001, float(x2 - x1) / w),
+                                "height": max(0.001, float(y2 - y1) / h),
+                            },
+                            "tag": tag,
+                        }
+                    )
+
+                    total_events += 1
+                    new_log_event = {
+                        "id": f"live-{frame_idx}-{track_id}-{total_events}",
+                        "timestamp": datetime.now().strftime("%H:%M:%S"),
+                        "timestampSec": round(time.perf_counter() - t_start, 2),
+                        "frameId": frame_idx,
+                        "trackId": int(track_id),
+                        "className": "Fire" if cls_type == "fire" else "Smoke",
+                        "severity": cls_type,
+                        "message": f"{label} #{track_id:02d} [{int(float(score) * 100)}%]",
+                        "confidence": round(float(score), 3),
+                    }
+
+            # Farneback Optical Flow Wind Estimation
+            wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
+            if wind_vec is not None:
+                wind_history.append(wind_vec)
+
+            wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
+            wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
+            # Blend with alpha if available
+            _ = alpha
+            wind_payload = vector_to_wind(wind_vx, wind_vy)
+
+            t_now = time.perf_counter()
+            fps = round(1.0 / max(t_now - t_prev, 1e-4), 1)
+            t_prev = t_now
+            prev_gray = curr_gray
+            frame_idx += 1
+
+            if new_log_event:
+                RECENT_LOGS.insert(0, new_log_event)
+                del RECENT_LOGS[200:]
+
+            await websocket.send_json(
+                {
+                    "activeHotspots": expanding_count,
+                    "totalEvents": total_events,
+                    "riskLevel": wind_payload["spreadRisk"],
+                    "fps": fps,
+                    "resolution": f"{w}x{h}",
+                    "wind": wind_payload,
+                    "detections": detections_payload,
+                    "newLogEvent": new_log_event,
+                }
+            )
     except WebSocketDisconnect:
         return

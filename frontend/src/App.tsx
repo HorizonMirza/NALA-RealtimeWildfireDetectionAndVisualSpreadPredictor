@@ -15,9 +15,11 @@ import {
   downloadTelemetryLogCsv,
   fetchBackendTrackedVideo,
   nalaConfig,
+  openLiveFrameInferenceSocket,
   subscribeTelemetryStream,
   triggerBrowserDownload,
   uploadMediaForDetection,
+  type LiveFrameSocketHandle,
 } from './services/nalaApi';
 import type {
   DetectionBox,
@@ -58,14 +60,17 @@ export function App() {
   const [windAlpha, setWindAlpha] = useState(0.7);
 
   const [isPatrolling, setIsPatrolling] = useState(false);
-  const [expandingHotspots, setExpandingHotspots] = useState(27);
-  const [totalEvents, setTotalEvents] = useState(347);
-  const [riskLevel, setRiskLevel] = useState<RiskLevel>('EXTREME');
-  const [fps, setFps] = useState(30);
+  const [expandingHotspots, setExpandingHotspots] = useState(nalaConfig.useMock ? 27 : 0);
+  const [totalEvents, setTotalEvents] = useState(nalaConfig.useMock ? 347 : 0);
+  const [riskLevel, setRiskLevel] = useState<RiskLevel>('LOW');
+  const [fps, setFps] = useState(0);
   const [resolution, setResolution] = useState('1080P');
   const [wind, setWind] = useState<WindVector>(INITIAL_WIND);
-  const [detections, setDetections] = useState<DetectionBox[]>(INITIAL_DETECTIONS);
-  const [logs, setLogs] = useState<TelemetryLogEvent[]>(INITIAL_LOGS);
+  const [detections, setDetections] = useState<DetectionBox[]>(
+    nalaConfig.useMock ? INITIAL_DETECTIONS : []
+  );
+  const [logs, setLogs] = useState<TelemetryLogEvent[]>(nalaConfig.useMock ? INITIAL_LOGS : []);
+  const [hasTrackedVideo, setHasTrackedVideo] = useState(false);
   const [coordinates, setCoordinates] = useState<DroneCoordinates>({
     altitudeMeters: 120,
     lat: -6.214,
@@ -77,6 +82,7 @@ export function App() {
   const viewportRef = useRef<DroneViewportHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
+  const liveSocketRef = useRef<LiveFrameSocketHandle | null>(null);
 
   const t = TRANSLATIONS[lang];
   const isCoverPage = routePath === '/' || routePath === '/welcome';
@@ -148,8 +154,30 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!isPatrolling) return;
-    const handle = subscribeTelemetryStream((snapshot) => {
+    if (!isPatrolling) {
+      liveSocketRef.current?.disconnect();
+      liveSocketRef.current = null;
+      return;
+    }
+
+    if (nalaConfig.useMock) {
+      const handle = subscribeTelemetryStream((snapshot) => {
+        setExpandingHotspots(snapshot.activeHotspots);
+        setTotalEvents(snapshot.totalEvents);
+        setRiskLevel(snapshot.riskLevel);
+        setFps(snapshot.fps);
+        setResolution(snapshot.resolution);
+        setWind(snapshot.wind);
+        setDetections(snapshot.detections);
+        if (snapshot.newLogEvent) {
+          setLogs((prev) => [snapshot.newLogEvent!, ...prev].slice(0, 100));
+        }
+      });
+      return () => handle.disconnect();
+    }
+
+    // Live FastAPI YOLO26s + Optical Flow WebSocket (/ws/frame)
+    const socket = openLiveFrameInferenceSocket((snapshot) => {
       setExpandingHotspots(snapshot.activeHotspots);
       setTotalEvents(snapshot.totalEvents);
       setRiskLevel(snapshot.riskLevel);
@@ -161,9 +189,26 @@ export function App() {
         setLogs((prev) => [snapshot.newLogEvent!, ...prev].slice(0, 100));
       }
     });
+    liveSocketRef.current = socket;
 
-    return () => handle.disconnect();
+    return () => {
+      socket.disconnect();
+      if (liveSocketRef.current === socket) liveSocketRef.current = null;
+    };
   }, [isPatrolling]);
+
+  const handleWebcamFrame = useCallback(
+    (frameBase64: string) => {
+      if (nalaConfig.useMock || !liveSocketRef.current) return;
+      liveSocketRef.current.sendFrame(frameBase64, {
+        conf: confidenceThreshold,
+        iou: iouThreshold,
+        windowFrames: spreadWindowFrames,
+        alpha: windAlpha,
+      });
+    },
+    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha]
+  );
 
   useEffect(() => {
     return () => {
@@ -233,30 +278,49 @@ export function App() {
       setFeedMode('offline');
 
       try {
-        const result = await uploadMediaForDetection(file);
+        const result = await uploadMediaForDetection(file, {
+          conf: confidenceThreshold,
+          iou: iouThreshold,
+          windowFrames: spreadWindowFrames,
+          alpha: windAlpha,
+        });
         setDetections(result.detections);
-        const now = new Date().toTimeString().slice(0, 8);
-        setLogs((prev) => [
-          {
-            id: `upload-${Date.now()}`,
-            timestamp: now,
-            timestampSec: 0,
-            frameId: 0,
-            trackId: 1,
-            className: 'Fire',
-            severity: 'fire',
-            message: `LOADED ${file.name.toUpperCase()} (${mediaType.toUpperCase()})`,
-            sector: 'OFFLINE',
-          },
-          ...prev,
-        ]);
+        if (result.logs) {
+          setLogs(result.logs);
+        } else {
+          const now = new Date().toTimeString().slice(0, 8);
+          setLogs((prev) => [
+            {
+              id: `upload-${Date.now()}`,
+              timestamp: now,
+              timestampSec: 0,
+              frameId: 0,
+              trackId: 1,
+              className: 'Fire',
+              severity: 'fire',
+              message: `LOADED ${file.name.toUpperCase()} (${mediaType.toUpperCase()})`,
+              sector: 'OFFLINE',
+            },
+            ...prev,
+          ]);
+        }
+        if (typeof result.expandingHotspots === 'number') {
+          setExpandingHotspots(result.expandingHotspots);
+        }
+        if (typeof result.totalEvents === 'number') {
+          setTotalEvents(result.totalEvents);
+        }
+        if (result.wind) {
+          setWind(result.wind);
+        }
+        setHasTrackedVideo(Boolean(result.hasTrackedVideo));
         showToast(result.message);
       } catch (err) {
         console.error(err);
         showToast('UPLOAD FAILED — CHECK BACKEND CONNECTION');
       }
     },
-    [showToast]
+    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha, showToast]
   );
 
   const handleTogglePatrol = useCallback(() => {
@@ -272,10 +336,10 @@ export function App() {
   const handleDownloadVideo = useCallback(async () => {
     setIsExportingVideo(true);
     try {
-      if (!nalaConfig.useMock) {
+      if (!nalaConfig.useMock && hasTrackedVideo) {
         const blob = await fetchBackendTrackedVideo();
         triggerBrowserDownload(blob, `nala-tracked-video-${Date.now()}.mp4`);
-        showToast('TRACKED VIDEO DOWNLOADED!');
+        showToast('TRACKED VIDEO DOWNLOADED FROM FASTAPI!');
       } else if (viewportRef.current) {
         const format = await viewportRef.current.exportAnnotatedMedia();
         showToast(
@@ -288,7 +352,7 @@ export function App() {
     } finally {
       setIsExportingVideo(false);
     }
-  }, [showToast]);
+  }, [hasTrackedVideo, showToast]);
 
   const handleDownloadLog = useCallback(async () => {
     try {
@@ -375,6 +439,7 @@ export function App() {
           wind={wind}
           spreadWindowFrames={spreadWindowFrames}
           windAlpha={windAlpha}
+          onWebcamFrame={handleWebcamFrame}
           t={t}
           className="order-1 md:col-span-2 lg:col-span-1 lg:order-2"
         />

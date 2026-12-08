@@ -17,6 +17,7 @@ backend/models/*.pth
 backend/models/*.onnx
 backend/models/*.engine
 backend/models/*.weights
+backend/outputs/
 
 # OS / Editor
 .DS_Store

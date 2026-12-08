@@ -61,7 +61,7 @@ export function TelemetryPanel({
             </p>
           </article>
 
-          <article className="comic-panel halftone-yellow text-on-pop-yellow px-2.5 py-2">
+          <article className="comic-panel bg-pop-yellow text-on-pop-yellow px-2.5 py-2">
             <p className="font-mono text-[10px] uppercase font-bold">{t.expandingHotspots}</p>
             <p
               id="hotspot-count"
@@ -91,7 +91,7 @@ export function TelemetryPanel({
               </p>
             </article>
 
-            <article className="comic-panel halftone-yellow text-on-pop-yellow px-2.5 py-2">
+            <article className="comic-panel bg-pop-yellow text-on-pop-yellow px-2.5 py-2">
               <p className="font-mono text-[10px] uppercase font-bold">{t.expandingHotspots}</p>
               <p
                 id="hotspot-count"
@@ -126,7 +126,7 @@ export function TelemetryPanel({
             type="button"
             onClick={onExportCsv}
             title="Export Detection Log as CSV"
-            className="bg-bg-card text-ink-black border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer hover:bg-pop-blue hover:text-on-pop-blue transition-colors duration-snap"
+            className="bg-[#FFFFFF] text-[#111111] border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer hover:bg-pop-blue hover:text-on-pop-blue transition-colors duration-snap"
           >
             CSV
           </button>

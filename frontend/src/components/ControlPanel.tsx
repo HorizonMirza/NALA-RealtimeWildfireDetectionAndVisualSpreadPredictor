@@ -98,27 +98,8 @@ export function ControlPanel({
           </div>
         </section>
 
-        {/* Mode-Specific Source Section */}
-        {feedMode === 'live' ? (
-          <section className="flex flex-col gap-1">
-            <span className="font-headline text-title-md uppercase tracking-wide leading-none">
-              {t.videoSource}
-            </span>
-            <div className="w-full bg-bg-paper border-[3px] border-ink-black px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm" aria-hidden="true">
-                  videocam
-                </span>
-                <span>WEBCAM (0)</span>
-              </span>
-              <span
-                className={`inline-block w-2.5 h-2.5 rounded-full border border-ink-black ${
-                  isPatrolling ? 'bg-pop-red animate-pulse' : 'bg-ink-black/40'
-                }`}
-              />
-            </div>
-          </section>
-        ) : (
+        {/* Offline Upload Dropzone (only shown in Offline mode) */}
+        {feedMode === 'offline' && (
           <section className="flex flex-col gap-1">
             <span className="font-headline text-title-md uppercase tracking-wide leading-none">
               {t.uploadTitle}

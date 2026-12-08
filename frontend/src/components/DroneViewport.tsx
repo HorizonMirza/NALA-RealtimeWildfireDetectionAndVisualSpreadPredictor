@@ -103,7 +103,8 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const imgRef = useRef<HTMLImageElement | null>(null);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
-    const [webcamActive, setWebcamActive] = useState(false);
+    const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
+    const webcamActive = feedMode === 'live' && webcamEnabled && webcamStream !== null;
 
     // Manage browser Webcam stream when enabled in Live Stream mode
     useEffect(() => {
@@ -112,32 +113,28 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
       if (feedMode === 'live' && webcamEnabled) {
         if (!navigator.mediaDevices?.getUserMedia) {
-          onWebcamError('Webcam API not available — falling back to simulated drone feed.');
-          setWebcamActive(false);
+          onWebcamError('Webcam API not available.');
+          setWebcamStream(null);
           return;
         }
         navigator.mediaDevices
-          .getUserMedia({ video: { width: 1280, height: 720 }, audio: false })
+          .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
           .then((stream) => {
             if (cancelled) {
               stream.getTracks().forEach((t) => t.stop());
               return;
             }
             activeStream = stream;
-            if (webcamVideoRef.current) {
-              webcamVideoRef.current.srcObject = stream;
-              webcamVideoRef.current.play().catch(() => {});
-            }
-            setWebcamActive(true);
+            setWebcamStream(stream);
           })
           .catch(() => {
             if (!cancelled) {
-              setWebcamActive(false);
-              onWebcamError('Camera permission unavailable — using simulated drone feed.');
+              setWebcamStream(null);
+              onWebcamError('Camera permission unavailable.');
             }
           });
       } else {
-        setWebcamActive(false);
+        setWebcamStream(null);
       }
 
       return () => {
@@ -147,6 +144,18 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         }
       };
     }, [feedMode, webcamEnabled, onWebcamError]);
+
+    // Attach MediaStream to <video> AFTER it is mounted in the DOM
+    useEffect(() => {
+      const videoEl = webcamVideoRef.current;
+      if (!videoEl) return;
+      if (webcamStream) {
+        videoEl.srcObject = webcamStream;
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.srcObject = null;
+      }
+    }, [webcamStream, webcamActive]);
 
     // Sync Canvas 2D overlay with container dimensions & redraw detections
     useEffect(() => {

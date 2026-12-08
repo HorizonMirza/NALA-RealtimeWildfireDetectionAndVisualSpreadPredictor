@@ -1,0 +1,63 @@
+import { playUiSfx } from '../utils/soundEffects';
+
+interface NotFoundPageProps {
+  onGoHome: () => void;
+}
+
+export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
+  const handleBack = () => {
+    playUiSfx();
+    onGoHome();
+  };
+
+  return (
+    <div className="force-light-modal fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-[#FAF5E8]">
+      {/* Full-Screen Pop-Art Sunburst Background */}
+      <img
+        src="/demo-bg/bg-1.svg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 w-screen h-screen object-cover select-none"
+      />
+
+      {/* Action Tilt 404 Comic Card */}
+      <div className="relative z-10 max-w-xl w-full pt-8">
+        <div className="absolute inset-0 top-8 bg-pop-yellow border-[3px] border-[#111111] translate-x-3 translate-y-3 -rotate-1" />
+        <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-gutter-xl flex flex-col items-center text-center gap-gutter-md -rotate-1">
+          <div className="-mt-14 bg-pop-red border-[3px] border-[#111111] comic-badge px-8 py-2 rotate-1">
+            <h1 className="font-display text-[64px] text-pop-yellow nala-title-3d uppercase leading-none tracking-widest">
+              404
+            </h1>
+          </div>
+
+          <div className="bg-pop-yellow border-[3px] border-[#111111] px-gutter-md py-gutter-xs comic-badge">
+            <p className="font-body text-label-sm sm:text-label-lg text-[#111111] uppercase font-bold">
+              SIGNAL LOST! PAGE NOT FOUND
+            </p>
+          </div>
+
+          <p className="font-body text-body-md text-[#111111] max-w-md">
+            Halaman yang Anda cari tidak ditemukan di radar NALA. Kembali ke halaman utama untuk
+            memulai pemantauan.
+          </p>
+
+          <div className="pt-gutter-xs rotate-1">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="comic-shadow btn-yellow-flash relative z-10 bg-pop-red text-on-pop-red px-8 py-3 font-headline text-headline-lg uppercase tracking-wider flex items-center justify-center gap-gutter-sm cursor-pointer"
+            >
+              <span className="btn-pop-badge pointer-events-none opacity-0 scale-50 transition-all duration-150 absolute -top-4 -right-5 bg-pop-red text-pop-yellow border-[3px] border-[#111111] px-2 py-0.5 font-headline text-label-lg tracking-wider shadow-[2px_2px_0px_#111111]">
+                GO!
+              </span>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                home
+              </span>
+              <span>BACK TO NALA!</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

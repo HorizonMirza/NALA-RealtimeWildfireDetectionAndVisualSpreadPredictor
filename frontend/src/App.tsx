@@ -4,6 +4,7 @@ import { ControlPanel } from './components/ControlPanel';
 import { DroneViewport, type DroneViewportHandle } from './components/DroneViewport';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { MissionBriefingModal } from './components/MissionBriefingModal';
+import { NotFoundPage } from './components/NotFoundPage';
 import { ComicToast } from './components/ComicToast';
 import { TRANSLATIONS, type Language } from './i18n/translations';
 import { playUiSfx } from './utils/soundEffects';
@@ -28,8 +29,13 @@ import type {
   WindVector,
 } from './types/nala';
 
+function normalizePath(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, '');
+  return trimmed === '' ? '/' : trimmed;
+}
+
 export function App() {
-  const [briefingOpen, setBriefingOpen] = useState(true);
+  const [routePath, setRoutePath] = useState<string>(() => normalizePath(window.location.pathname));
   const [lang, setLang] = useState<Language>(() => {
     const saved = window.localStorage.getItem('nala_lang');
     return saved === 'id' ? 'id' : 'en';
@@ -51,7 +57,7 @@ export function App() {
   const [spreadWindowFrames, setSpreadWindowFrames] = useState(30);
   const [windAlpha, setWindAlpha] = useState(0.7);
 
-  const [isPatrolling, setIsPatrolling] = useState(true);
+  const [isPatrolling, setIsPatrolling] = useState(false);
   const [expandingHotspots, setExpandingHotspots] = useState(27);
   const [totalEvents, setTotalEvents] = useState(347);
   const [riskLevel, setRiskLevel] = useState<RiskLevel>('EXTREME');
@@ -73,7 +79,27 @@ export function App() {
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const t = TRANSLATIONS[lang];
-  const webcamEnabled = feedMode === 'live' && isPatrolling && !briefingOpen;
+  const isCoverPage = routePath === '/';
+  const isDashboardPage = routePath === '/dashboard';
+  const isNotFoundPage = !isCoverPage && !isDashboardPage;
+
+  const navigateTo = useCallback((path: string) => {
+    const target = normalizePath(path);
+    if (normalizePath(window.location.pathname) !== target) {
+      window.history.pushState({}, '', target);
+    }
+    setRoutePath(target);
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoutePath(normalizePath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const webcamEnabled = isDashboardPage && feedMode === 'live' && isPatrolling;
 
   const filteredDetections = useMemo(
     () => detections.filter((d) => d.confidence >= confidenceThreshold),
@@ -176,8 +202,9 @@ export function App() {
       bgmAudioRef.current.currentTime = 0;
     }
     setMusicEnabled(false);
-    setBriefingOpen(true);
-  }, [triggerSfx]);
+    setIsPatrolling(false);
+    navigateTo('/');
+  }, [navigateTo, triggerSfx]);
 
   const handleFileSelected = useCallback(
     async (file: File) => {
@@ -263,6 +290,10 @@ export function App() {
     [showToast]
   );
 
+  if (isNotFoundPage) {
+    return <NotFoundPage onGoHome={() => navigateTo('/')} />;
+  }
+
   return (
     <div className="h-screen overflow-hidden flex flex-col gap-2 p-2.5 max-w-[1600px] mx-auto">
       {/* Background Music (TikTok Audio, Default Muted, Plays Directly on Unmute Click) */}
@@ -337,11 +368,11 @@ export function App() {
         />
       </main>
 
-      {/* 3. Initial Intro Cover Modal (Always Light Mode + Plays SFX) */}
+      {/* 3. Cover Page (Route "/") */}
       <MissionBriefingModal
         t={t}
-        isOpen={briefingOpen}
-        onClose={() => setBriefingOpen(false)}
+        isOpen={isCoverPage}
+        onClose={() => navigateTo('/dashboard')}
         onButtonSound={triggerSfx}
       />
 

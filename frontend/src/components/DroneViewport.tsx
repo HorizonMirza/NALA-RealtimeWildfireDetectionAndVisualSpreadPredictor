@@ -186,8 +186,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       webcamEnabled,
       onWebcamError,
       detections,
-      fps,
-      resolution,
       coordinates,
       wind,
       spreadWindowFrames,
@@ -385,35 +383,32 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const imageSrc = showingUploadedImage ? uploadedMedia.url : '/assets/aerial-forest.jpg';
 
     return (
-      <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col gap-2 min-h-0 h-full overflow-hidden`}>
-        {/* Clean Top Viewport Bar */}
-        <div className="flex items-center justify-between gap-2 shrink-0">
-          <span className="bg-pop-red text-on-pop-red border-[3px] border-ink-black px-2.5 py-0.5 font-body text-[11px] uppercase font-bold">
-            {feedMode === 'offline' && uploadedMedia
-              ? `OFFLINE // ${uploadedMedia.name.slice(0, 28).toUpperCase()}`
-              : webcamActive
-                ? 'LIVE STREAM // WEBCAM (0)'
-                : 'LIVE STREAM // DRONE FEED'}
-          </span>
-          <span className="bg-bg-paper text-ink-black border-[3px] border-ink-black px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums">
-            {resolution} | {fps} FPS
-          </span>
-        </div>
-
-        {/* Clean Video/Image Frame with Canvas 2D Bounding Box Overlay Only */}
+      <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col min-h-0 h-full overflow-hidden`}>
+        {/* Clean Video/Image Frame with Canvas 2D Bounding Box + Spread Vector Overlay */}
         <div
           ref={containerRef}
           className="relative w-full min-h-0 flex-1 border-[3px] border-ink-black overflow-hidden bg-ink-black"
         >
           {/* Base Media Layer */}
-          {feedMode === 'live' && webcamActive ? (
-            <video
-              ref={webcamVideoRef}
-              autoPlay
-              muted
-              playsInline
-              className="w-full h-full object-cover block"
-            />
+          {feedMode === 'live' ? (
+            webcamActive ? (
+              <video
+                ref={webcamVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className="w-full h-full object-cover block"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#141418] text-[#FAF5E8] p-4 text-center">
+                <span className="material-symbols-outlined text-[48px] text-pop-yellow" aria-hidden="true">
+                  videocam_off
+                </span>
+                <p className="font-headline text-headline-md uppercase tracking-wider text-pop-yellow">
+                  CAMERA STANDBY
+                </p>
+              </div>
+            )
           ) : showingUploadedVideo ? (
             <video
               ref={videoRef}
@@ -440,57 +435,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             aria-label="Wildfire and smoke bounding box and spread predictor overlay"
             className="pointer-events-none absolute inset-0 w-full h-full z-10"
           />
-
-          {/* Compact Pop-Art Fire Spread Direction Sensor Compass (Bottom-Right) */}
-          {detections.some((d) => d.classType === 'fire') && (
-            <div className="pointer-events-none absolute bottom-3 right-3 z-20 comic-badge bg-[#FFFFFF] text-[#111111] px-2.5 py-1.5 flex items-center gap-2">
-              <svg
-                width="44"
-                height="44"
-                viewBox="0 0 72 72"
-                fill="none"
-                className="shrink-0"
-                aria-label={`Predicted fire spread direction ${wind.directionLabel}`}
-              >
-                <circle cx="36" cy="36" r="32" fill="#FAF5E8" stroke="#111111" strokeWidth="3.5" />
-                <circle
-                  cx="36"
-                  cy="36"
-                  r="23"
-                  fill="#FFFFFF"
-                  stroke="#111111"
-                  strokeWidth="2"
-                  strokeDasharray="3 3"
-                />
-                <text x="36" y="13" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">N</text>
-                <text x="61" y="39" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">E</text>
-                <text x="36" y="64" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">S</text>
-                <text x="11" y="39" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">W</text>
-                <g
-                  style={{
-                    transform: `rotate(${wind.degrees}deg)`,
-                    transformOrigin: '36px 36px',
-                    transition: 'transform 450ms ease-out',
-                  }}
-                >
-                  <polygon points="36,12 42,36 30,36" fill="#D93829" stroke="#111111" strokeWidth="2.2" />
-                  <polygon points="36,60 42,36 30,36" fill="#FACC15" stroke="#111111" strokeWidth="2.2" />
-                </g>
-                <circle cx="36" cy="36" r="4" fill="#111111" />
-              </svg>
-              <div className="flex flex-col leading-tight">
-                <span className="font-mono text-[9px] font-bold uppercase text-[#111111]/75">
-                  NEXT SPREAD
-                </span>
-                <span className="font-headline text-headline-md text-[#D93829] uppercase leading-none">
-                  {wind.directionLabel} {wind.speedKmh} KM/H
-                </span>
-                <span className="font-mono text-[9px] font-bold uppercase text-[#111111]">
-                  {wind.degrees}° // {wind.spreadRisk}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </section>
     );

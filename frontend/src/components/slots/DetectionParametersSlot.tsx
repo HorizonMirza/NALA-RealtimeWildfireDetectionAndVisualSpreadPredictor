@@ -29,12 +29,12 @@ export function DetectionParametersSlot({
         {t?.settings ?? 'SETTINGS'}
       </h3>
 
-      <div className="flex flex-col gap-2 bg-bg-card border-2 border-ink-black p-2">
+      <div className="flex flex-col gap-3 bg-bg-card border-2 border-ink-black p-2.5">
         {/* 1. Confidence Threshold */}
-        <label className="flex flex-col gap-0.5">
+        <label className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.confidence ?? 'Confidence'}</span>
-            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
               {confidenceThreshold.toFixed(2)}
             </span>
           </div>
@@ -45,15 +45,15 @@ export function DetectionParametersSlot({
             step={0.05}
             value={confidenceThreshold}
             onChange={(e) => onConfidenceChange?.(parseFloat(e.target.value))}
-            className="w-full accent-pop-red cursor-pointer h-1.5"
+            className="w-full accent-pop-red cursor-pointer h-1.5 mt-0.5"
           />
         </label>
 
         {/* 2. IoU Threshold */}
-        <label className="flex flex-col gap-0.5">
+        <label className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.iouThreshold ?? 'IoU Threshold'}</span>
-            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
               {iouThreshold.toFixed(2)}
             </span>
           </div>
@@ -64,15 +64,15 @@ export function DetectionParametersSlot({
             step={0.05}
             value={iouThreshold}
             onChange={(e) => onIouChange?.(parseFloat(e.target.value))}
-            className="w-full accent-pop-red cursor-pointer h-1.5"
+            className="w-full accent-pop-red cursor-pointer h-1.5 mt-0.5"
           />
         </label>
 
         {/* 3. Spread Window (Frames) */}
-        <label className="flex flex-col gap-0.5">
+        <label className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.spreadWindow ?? 'Spread Window'}</span>
-            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
               {spreadWindowFrames}f
             </span>
           </div>
@@ -83,15 +83,15 @@ export function DetectionParametersSlot({
             step={5}
             value={spreadWindowFrames}
             onChange={(e) => onSpreadWindowChange?.(parseInt(e.target.value, 10))}
-            className="w-full accent-pop-blue cursor-pointer h-1.5"
+            className="w-full accent-pop-blue cursor-pointer h-1.5 mt-0.5"
           />
         </label>
 
         {/* 4. Fire vs. Smoke Wind Weight (Alpha) */}
-        <label className="flex flex-col gap-0.5">
+        <label className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.windWeight ?? 'Wind Weight (α)'}</span>
-            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
               {windAlpha.toFixed(2)}
             </span>
           </div>
@@ -102,7 +102,7 @@ export function DetectionParametersSlot({
             step={0.05}
             value={windAlpha}
             onChange={(e) => onWindAlphaChange?.(parseFloat(e.target.value))}
-            className="w-full accent-pop-blue cursor-pointer h-1.5"
+            className="w-full accent-pop-blue cursor-pointer h-1.5 mt-0.5"
           />
         </label>
       </div>

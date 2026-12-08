@@ -65,7 +65,7 @@ export function HeaderBanner({
         </p>
       </div>
 
-      {/* Right: 3 Matching Square Buttons — Fixed Light Colors (Unaffected by Dark Mode) */}
+      {/* Right: 3 Matching Square Buttons — Fixed Light Colors + Pop-Art Hover Lift */}
       <div className="flex items-center justify-end gap-2">
         {/* 1. Music Speaker / Muted Speaker Toggle (Default Muted) */}
         <button
@@ -74,7 +74,7 @@ export function HeaderBanner({
           onClick={onToggleMusic}
           title={musicEnabled ? t.musicOn : t.musicOff}
           aria-label={musicEnabled ? t.musicOn : t.musicOff}
-          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-colors duration-snap ${
+          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111] ${
             musicEnabled
               ? 'bg-[#FACC15] text-[#111111]'
               : 'bg-[#FFFFFF] text-[#111111]'
@@ -92,7 +92,7 @@ export function HeaderBanner({
           onClick={onToggleDarkMode}
           title={darkMode ? t.switchToLight : t.switchToDark}
           aria-label={darkMode ? t.switchToLight : t.switchToDark}
-          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-colors duration-snap ${
+          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111] ${
             darkMode
               ? 'bg-[#FFFFFF] text-[#111111]'
               : 'bg-[#FACC15] text-[#111111]'
@@ -110,7 +110,7 @@ export function HeaderBanner({
           onClick={onToggleLang}
           title="Switch Language (ID / EN)"
           aria-label="Switch Language"
-          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer font-mono text-[12px] font-bold uppercase transition-colors duration-snap ${
+          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer font-mono text-[12px] font-bold uppercase transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111] ${
             lang === 'id'
               ? 'bg-[#FACC15] text-[#111111]'
               : 'bg-[#FFFFFF] text-[#111111]'

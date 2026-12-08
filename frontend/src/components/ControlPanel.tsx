@@ -57,7 +57,7 @@ export function ControlPanel({
 
   return (
     <aside
-      className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col justify-between gap-2 min-h-0 h-full overflow-hidden`}
+      className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col justify-between gap-3 lg:gap-2 lg:min-h-0 lg:h-full lg:overflow-hidden`}
     >
       <div className="flex flex-col gap-2 min-h-0">
         {/* Mode Switch */}

@@ -23,9 +23,9 @@ export function NotFoundPage({ onGoHome, t }: NotFoundPageProps) {
       />
 
       {/* Action Tilt 404 Comic Card */}
-      <div className="relative z-10 max-w-xl w-full pt-8">
-        <div className="absolute inset-0 top-8 bg-pop-yellow border-[3px] border-[#111111] translate-x-3 translate-y-3 -rotate-1" />
-        <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-gutter-xl flex flex-col items-center text-center gap-gutter-md -rotate-1">
+      <div className="relative z-10 max-w-xl w-full pt-8 px-2 sm:px-0">
+        <div className="absolute inset-0 top-8 mx-2 sm:mx-0 bg-pop-yellow border-[3px] border-[#111111] translate-x-2.5 translate-y-2.5 sm:translate-x-3 sm:translate-y-3 -rotate-1" />
+        <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-5 sm:p-gutter-xl flex flex-col items-center text-center gap-gutter-md -rotate-1">
           <div className="-mt-14 bg-pop-red border-[3px] border-[#111111] comic-badge px-8 py-2 rotate-1">
             <h1 className="font-display text-[64px] text-pop-yellow nala-title-3d uppercase leading-none tracking-widest">
               404

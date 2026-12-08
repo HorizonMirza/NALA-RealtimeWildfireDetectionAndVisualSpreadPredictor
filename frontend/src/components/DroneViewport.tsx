@@ -365,10 +365,10 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const hasOfflineMedia = showingUploadedVideo || showingUploadedImage;
 
     return (
-      <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col min-h-0 h-full overflow-hidden`}>
+      <section className={`${className} comic-panel bg-bg-card p-2 sm:p-2.5 flex flex-col lg:min-h-0 lg:h-full overflow-hidden`}>
         <div
           ref={containerRef}
-          className="relative w-full min-h-0 flex-1 border-[3px] border-ink-black overflow-hidden bg-ink-black"
+          className="relative w-full aspect-video min-h-[220px] sm:min-h-[340px] lg:aspect-auto lg:min-h-0 lg:flex-1 border-[3px] border-ink-black overflow-hidden bg-ink-black"
         >
           {/* Base Media Layer */}
           {feedMode === 'live' ? (

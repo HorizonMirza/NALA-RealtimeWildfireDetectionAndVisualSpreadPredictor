@@ -51,7 +51,7 @@ export function TelemetryPanel({
     : t.unknown;
 
   return (
-    <aside className={`${className} flex flex-col gap-2 min-h-0 h-full overflow-hidden`}>
+    <aside className={`${className} flex flex-col gap-2 lg:min-h-0 lg:h-full lg:overflow-hidden`}>
       {/* Mode-Aware Metrics */}
       {feedMode === 'live' ? (
         <div className="grid grid-cols-2 gap-2 shrink-0">
@@ -129,7 +129,7 @@ export function TelemetryPanel({
       )}
 
       {/* Structured Detection Log Table */}
-      <article className="comic-panel bg-bg-card text-ink-black flex flex-col flex-1 min-h-0 overflow-hidden">
+      <article className="comic-panel bg-bg-card text-ink-black flex flex-col flex-1 min-h-[220px] max-h-[280px] lg:min-h-0 lg:max-h-none overflow-hidden">
         <header className="bg-pop-yellow text-on-pop-yellow border-b-[3px] border-ink-black px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
           <h3 className="font-headline text-headline-md uppercase tracking-wide leading-none">
             {t.eventLogTable}

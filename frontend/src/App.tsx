@@ -313,7 +313,7 @@ export function App() {
   }
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col gap-2 p-2.5 max-w-[1600px] mx-auto">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col gap-2.5 p-2 sm:p-2.5 max-w-[1600px] mx-auto">
       {/* Background Music (TikTok Audio, Default Muted, Plays Directly on Unmute Click) */}
       <audio ref={bgmAudioRef} src="/assets/bgm.mp3" loop preload="auto" />
 
@@ -329,9 +329,9 @@ export function App() {
         onOpenBriefing={handleOpenBriefing}
       />
 
-      {/* 2. Cinema Wide Fixed-Viewport Dashboard */}
+      {/* 2. Responsive Dashboard: Mobile 1-col (Camera first) | Tablet 2-col | Desktop L2 Cinema Wide 100vh */}
       <main
-        className={`grid grid-cols-1 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 min-h-0 overflow-hidden ${langAnimClass}`}
+        className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 lg:min-h-0 lg:overflow-hidden ${langAnimClass}`}
       >
         <ControlPanel
           t={t}
@@ -352,6 +352,7 @@ export function App() {
           onSpreadWindowChange={setSpreadWindowFrames}
           windAlpha={windAlpha}
           onWindAlphaChange={setWindAlpha}
+          className="order-2 lg:order-1"
         />
 
         <DroneViewport
@@ -375,7 +376,7 @@ export function App() {
           spreadWindowFrames={spreadWindowFrames}
           windAlpha={windAlpha}
           t={t}
-          className=""
+          className="order-1 md:col-span-2 lg:col-span-1 lg:order-2"
         />
 
         <TelemetryPanel
@@ -391,6 +392,7 @@ export function App() {
           isStreaming={feedMode === 'live' ? isPatrolling : uploadedMedia !== null}
           logs={feedMode === 'offline' && !uploadedMedia ? [] : logs}
           onExportCsv={handleDownloadLog}
+          className="order-3"
         />
       </main>
 

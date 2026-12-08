@@ -41,6 +41,23 @@ export const TRANSLATIONS = {
     musicOff: 'Music OFF',
     switchToDark: 'Switch to Dark Mode',
     switchToLight: 'Switch to Light Mode',
+    liveFeedPaused: 'LIVE FEED PAUSED',
+    cameraReady: 'CAMERA READY',
+    readyToDetect: 'READY TO DETECT',
+    uploadYourMedia: 'UPLOAD YOUR MEDIA!',
+    uploadMediaDesc:
+      'Upload a drone photo or video in the left panel to start detecting fire, smoke, and spread direction.',
+    notFoundTitle: 'SIGNAL LOST! PAGE NOT FOUND',
+    notFoundDesc:
+      'The page you are looking for was not found on NALA radar. Return to the main page to start monitoring.',
+    backToNala: 'BACK TO NALA!',
+    classFire: 'FIRE',
+    classSmoke: 'SMOKE',
+    classSystem: 'SYSTEM',
+    riskLow: 'LOW',
+    riskModerate: 'MODERATE',
+    riskHigh: 'HIGH',
+    riskExtreme: 'EXTREME',
   },
   id: {
     subtitle: 'DETEKSI KEBAKARAN HUTAN REALTIME & PREDIKTOR SEBARAN VISUAL',
@@ -82,6 +99,23 @@ export const TRANSLATIONS = {
     musicOff: 'Musik MATI',
     switchToDark: 'Ubah ke Mode Gelap',
     switchToLight: 'Ubah ke Mode Terang',
+    liveFeedPaused: 'SIARAN DIJEDA',
+    cameraReady: 'KAMERA SIAP',
+    readyToDetect: 'SIAP MENDETEKSI',
+    uploadYourMedia: 'UNGGAH MEDIA ANDA!',
+    uploadMediaDesc:
+      'Unggah foto atau video drone di panel kiri untuk mulai mendeteksi api, asap, dan arah sebarannya.',
+    notFoundTitle: 'SINYAL HILANG! HALAMAN TIDAK DITEMUKAN',
+    notFoundDesc:
+      'Halaman yang Anda cari tidak ditemukan di radar NALA. Kembali ke halaman utama untuk memulai pemantauan.',
+    backToNala: 'KEMBALI KE NALA!',
+    classFire: 'API',
+    classSmoke: 'ASAP',
+    classSystem: 'SISTEM',
+    riskLow: 'RENDAH',
+    riskModerate: 'SEDANG',
+    riskHigh: 'TINGGI',
+    riskExtreme: 'EKSTREM',
   },
 } as const;
 

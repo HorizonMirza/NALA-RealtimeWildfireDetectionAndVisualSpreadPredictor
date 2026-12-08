@@ -1,10 +1,12 @@
 import { playUiSfx } from '../utils/soundEffects';
+import type { TranslationStrings } from '../i18n/translations';
 
 interface NotFoundPageProps {
   onGoHome: () => void;
+  t?: TranslationStrings;
 }
 
-export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
+export function NotFoundPage({ onGoHome, t }: NotFoundPageProps) {
   const handleBack = () => {
     playUiSfx();
     onGoHome();
@@ -32,13 +34,13 @@ export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
 
           <div className="bg-pop-yellow border-[3px] border-[#111111] px-gutter-md py-gutter-xs comic-badge">
             <p className="font-body text-label-sm sm:text-label-lg text-[#111111] uppercase font-bold">
-              SIGNAL LOST! PAGE NOT FOUND
+              {t?.notFoundTitle ?? 'SIGNAL LOST! PAGE NOT FOUND'}
             </p>
           </div>
 
           <p className="font-body text-body-md text-[#111111] max-w-md">
-            Halaman yang Anda cari tidak ditemukan di radar NALA. Kembali ke halaman utama untuk
-            memulai pemantauan.
+            {t?.notFoundDesc ??
+              'The page you are looking for was not found on NALA radar. Return to the main page to start monitoring.'}
           </p>
 
           <div className="pt-gutter-xs rotate-1">
@@ -53,7 +55,7 @@ export function NotFoundPage({ onGoHome }: NotFoundPageProps) {
               <span className="material-symbols-outlined" aria-hidden="true">
                 home
               </span>
-              <span>BACK TO NALA!</span>
+              <span>{t?.backToNala ?? 'BACK TO NALA!'}</span>
             </button>
           </div>
         </div>

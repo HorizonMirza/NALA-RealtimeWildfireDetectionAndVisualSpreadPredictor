@@ -309,7 +309,7 @@ export function App() {
   );
 
   if (isNotFoundPage) {
-    return <NotFoundPage onGoHome={() => navigateTo('/welcome')} />;
+    return <NotFoundPage t={t} onGoHome={() => navigateTo('/welcome')} />;
   }
 
   return (
@@ -374,6 +374,7 @@ export function App() {
           wind={wind}
           spreadWindowFrames={spreadWindowFrames}
           windAlpha={windAlpha}
+          t={t}
           className=""
         />
 

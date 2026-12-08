@@ -8,6 +8,7 @@ import type {
   WindVector,
 } from '../types/nala';
 import { triggerBrowserDownload } from '../services/nalaApi';
+import type { TranslationStrings } from '../i18n/translations';
 
 export interface DroneViewportHandle {
   exportAnnotatedMedia: () => Promise<'webm' | 'png'>;
@@ -27,6 +28,7 @@ interface DroneViewportProps {
   wind: WindVector;
   spreadWindowFrames: number;
   windAlpha: number;
+  t?: TranslationStrings;
   className?: string;
 }
 
@@ -182,6 +184,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       wind,
       spreadWindowFrames,
       windAlpha,
+      t,
       className = 'md:col-span-2 lg:col-span-6',
     },
     ref
@@ -388,10 +391,10 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 />
                 <div className="relative z-10 comic-panel bg-[#FFFFFF] text-[#111111] px-7 py-5 text-center flex flex-col items-center gap-2">
                   <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    LIVE FEED PAUSED
+                    {t?.liveFeedPaused ?? 'LIVE FEED PAUSED'}
                   </span>
                   <p className="font-headline text-headline-lg uppercase tracking-wider text-[#111111]">
-                    CAMERA READY
+                    {t?.cameraReady ?? 'CAMERA READY'}
                   </p>
                 </div>
               </div>
@@ -403,14 +406,14 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 <div className="absolute inset-0 bg-pop-yellow border-[3px] border-[#111111] translate-x-2.5 translate-y-2.5 -rotate-1" />
                 <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-6 flex flex-col items-center text-center gap-2.5 -rotate-1">
                   <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    READY TO DETECT
+                    {t?.readyToDetect ?? 'READY TO DETECT'}
                   </span>
                   <p className="font-headline text-headline-lg uppercase tracking-wider leading-none">
-                    UPLOAD YOUR MEDIA!
+                    {t?.uploadYourMedia ?? 'UPLOAD YOUR MEDIA!'}
                   </p>
                   <p className="font-body text-body-md text-[#111111]/85">
-                    Unggah foto atau video drone di panel kiri untuk mulai mendeteksi api, asap, dan
-                    arah sebarannya.
+                    {t?.uploadMediaDesc ??
+                      'Upload a drone photo or video in the left panel to start detecting fire, smoke, and spread direction.'}
                   </p>
                 </div>
               </div>

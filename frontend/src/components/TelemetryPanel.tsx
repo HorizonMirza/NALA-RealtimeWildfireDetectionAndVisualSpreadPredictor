@@ -37,6 +37,15 @@ export function TelemetryPanel({
     }
   }, [logs.length]);
 
+  const riskLabel =
+    wind.spreadRisk === 'EXTREME'
+      ? t.riskExtreme
+      : wind.spreadRisk === 'HIGH'
+        ? t.riskHigh
+        : wind.spreadRisk === 'MODERATE'
+          ? t.riskModerate
+          : t.riskLow;
+
   const windDisplay = isStreaming
     ? `${wind.directionLabel} ${wind.speedKmh} km/h`
     : t.unknown;
@@ -113,7 +122,7 @@ export function TelemetryPanel({
               </p>
             </div>
             <span className="bg-pop-yellow text-on-pop-yellow border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-              {wind.spreadRisk}
+              {isStreaming ? riskLabel : '-'}
             </span>
           </article>
         </div>
@@ -148,12 +157,11 @@ export function TelemetryPanel({
             <tbody>
               {logs.map((entry, idx) => {
                 const classLabel =
-                  entry.className ??
-                  (entry.severity === 'fire'
-                    ? 'Fire'
+                  entry.severity === 'fire'
+                    ? t.classFire
                     : entry.severity === 'smoke'
-                      ? 'Smoke'
-                      : 'Info');
+                      ? t.classSmoke
+                      : t.classSystem;
                 const badgeClass =
                   entry.severity === 'fire'
                     ? 'bg-pop-red text-on-pop-red'

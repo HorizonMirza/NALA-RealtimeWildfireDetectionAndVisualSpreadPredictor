@@ -79,8 +79,8 @@ export function App() {
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const t = TRANSLATIONS[lang];
-  const isCoverPage = routePath === '/';
-  const isDashboardPage = routePath === '/dashboard';
+  const isCoverPage = routePath === '/' || routePath === '/welcome';
+  const isDashboardPage = routePath === '/app';
   const isNotFoundPage = !isCoverPage && !isDashboardPage;
 
   const navigateTo = useCallback((path: string) => {
@@ -90,6 +90,14 @@ export function App() {
     }
     setRoutePath(target);
   }, []);
+
+  // Normalize root "/" to "/welcome" in the address bar
+  useEffect(() => {
+    if (routePath === '/') {
+      window.history.replaceState({}, '', '/welcome');
+      setRoutePath('/welcome');
+    }
+  }, [routePath]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -203,7 +211,7 @@ export function App() {
     }
     setMusicEnabled(false);
     setIsPatrolling(false);
-    navigateTo('/');
+    navigateTo('/welcome');
   }, [navigateTo, triggerSfx]);
 
   const handleFileSelected = useCallback(
@@ -291,7 +299,7 @@ export function App() {
   );
 
   if (isNotFoundPage) {
-    return <NotFoundPage onGoHome={() => navigateTo('/')} />;
+    return <NotFoundPage onGoHome={() => navigateTo('/welcome')} />;
   }
 
   return (
@@ -368,11 +376,11 @@ export function App() {
         />
       </main>
 
-      {/* 3. Cover Page (Route "/") */}
+      {/* 3. Cover Page (Route "/welcome") */}
       <MissionBriefingModal
         t={t}
         isOpen={isCoverPage}
-        onClose={() => navigateTo('/dashboard')}
+        onClose={() => navigateTo('/app')}
         onButtonSound={triggerSfx}
       />
 

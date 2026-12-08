@@ -317,6 +317,9 @@ export function App() {
           resolution={resolution}
           coordinates={coordinates}
           onCoordinatesChange={setCoordinates}
+          wind={wind}
+          spreadWindowFrames={spreadWindowFrames}
+          windAlpha={windAlpha}
           className=""
         />
 

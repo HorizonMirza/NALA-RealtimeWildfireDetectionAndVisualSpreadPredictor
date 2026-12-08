@@ -5,6 +5,7 @@ import type {
   FeedMode,
   RiskLevel,
   UploadedMedia,
+  WindVector,
 } from '../types/nala';
 import { triggerBrowserDownload } from '../services/nalaApi';
 
@@ -23,6 +24,9 @@ interface DroneViewportProps {
   resolution: string;
   coordinates: DroneCoordinates;
   onCoordinatesChange: (next: DroneCoordinates) => void;
+  wind: WindVector;
+  spreadWindowFrames: number;
+  windAlpha: number;
   className?: string;
 }
 
@@ -30,8 +34,18 @@ function drawComicDetections(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  detections: DetectionBox[]
+  detections: DetectionBox[],
+  wind: WindVector,
+  spreadWindowFrames: number,
+  windAlpha: number
 ) {
+  // Convert compass degrees (0 = N/up, 90 = E/right) to canvas radians
+  const rad = ((wind.degrees - 90) * Math.PI) / 180;
+  const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.14);
+  const windowFactor = 0.75 + (spreadWindowFrames / 120) * 0.5;
+  const alphaFactor = 0.8 + windAlpha * 0.4;
+  const arrowLen = Math.min(Math.min(width, height) * 0.34, baseReach * windowFactor * alphaFactor);
+
   for (const det of detections) {
     const x = Math.round(det.bbox.x * width);
     const y = Math.round(det.bbox.y * height);
@@ -45,6 +59,87 @@ function drawComicDetections(
     const labelText = det.tag
       ? `ID: ${det.id} ${det.label} [${pct}%] // ${det.tag}`
       : `ID: ${det.id} ${det.label} [${pct}%]`;
+
+    // For FIRE detections, draw predicted spread cone + directional arrow first
+    if (isFire) {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const spreadHalfAngle = 0.34; // ~19.5 deg cone half-angle
+      const tipX = cx + Math.cos(rad) * arrowLen;
+      const tipY = cy + Math.sin(rad) * arrowLen;
+
+      // 1. Predicted Fire Spread Cone
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, arrowLen * 1.08, rad - spreadHalfAngle, rad + spreadHalfAngle);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(217, 56, 41, 0.24)';
+      ctx.fill();
+      ctx.setLineDash([8, 5]);
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Bold Pop-Art Vector Arrow (Ink Outline + Yellow Shaft)
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tipX, tipY);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      // Arrowhead
+      const headLen = 18;
+      const a1 = rad + Math.PI * 0.82;
+      const a2 = rad - Math.PI * 0.82;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX + Math.cos(a1) * headLen, tipY + Math.sin(a1) * headLen);
+      ctx.lineTo(tipX + Math.cos(a2) * headLen, tipY + Math.sin(a2) * headLen);
+      ctx.closePath();
+      ctx.fillStyle = '#D93829';
+      ctx.fill();
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Origin hotspot dot
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#FACC15';
+      ctx.fill();
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Spread Prediction Label at Arrow Tip
+      const spreadTag = `SPREAD → ${wind.directionLabel} (${wind.speedKmh} KM/H)`;
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      const tagW = ctx.measureText(spreadTag).width + 14;
+      const tagH = 20;
+      const clampedX = Math.max(8, Math.min(width - tagW - 8, tipX - tagW / 2));
+      const clampedY = Math.max(8, Math.min(height - tagH - 8, tipY - tagH - 10));
+
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(clampedX + 2, clampedY + 2, tagW, tagH);
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(clampedX, clampedY, tagW, tagH);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(clampedX, clampedY, tagW, tagH);
+      ctx.fillStyle = '#111111';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spreadTag, clampedX + 7, clampedY + tagH / 2 + 0.5);
+      ctx.restore();
+    }
 
     // Outer ink border
     ctx.strokeStyle = '#111111';
@@ -94,6 +189,9 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       fps,
       resolution,
       coordinates,
+      wind,
+      spreadWindowFrames,
+      windAlpha,
       className = 'md:col-span-2 lg:col-span-6',
     },
     ref
@@ -172,14 +270,22 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, rect.width, rect.height);
-        drawComicDetections(ctx, rect.width, rect.height, detections);
+        drawComicDetections(
+          ctx,
+          rect.width,
+          rect.height,
+          detections,
+          wind,
+          spreadWindowFrames,
+          windAlpha
+        );
       };
 
       render();
       const observer = new ResizeObserver(render);
       observer.observe(container);
       return () => observer.disconnect();
-    }, [detections]);
+    }, [detections, wind, spreadWindowFrames, windAlpha]);
 
     // Export annotated WebM clip (or PNG fallback) directly from composite canvas
     useImperativeHandle(ref, () => ({
@@ -204,7 +310,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             ctx.drawImage(imgRef.current, 0, 0, width, height);
           }
 
-          drawComicDetections(ctx, width, height, detections);
+          drawComicDetections(ctx, width, height, detections, wind, spreadWindowFrames, windAlpha);
 
           // Watermark telemetry stamp
           ctx.fillStyle = '#FAF5E8';
@@ -328,12 +434,63 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             />
           )}
 
-          {/* Canvas 2D Comic Bounding Box Overlay */}
+          {/* Canvas 2D Comic Bounding Box + Spread Vector Overlay */}
           <canvas
             ref={overlayCanvasRef}
-            aria-label="Wildfire and smoke bounding box overlay"
+            aria-label="Wildfire and smoke bounding box and spread predictor overlay"
             className="pointer-events-none absolute inset-0 w-full h-full z-10"
           />
+
+          {/* Compact Pop-Art Fire Spread Direction Sensor Compass (Bottom-Right) */}
+          {detections.some((d) => d.classType === 'fire') && (
+            <div className="pointer-events-none absolute bottom-3 right-3 z-20 comic-badge bg-[#FFFFFF] text-[#111111] px-2.5 py-1.5 flex items-center gap-2">
+              <svg
+                width="44"
+                height="44"
+                viewBox="0 0 72 72"
+                fill="none"
+                className="shrink-0"
+                aria-label={`Predicted fire spread direction ${wind.directionLabel}`}
+              >
+                <circle cx="36" cy="36" r="32" fill="#FAF5E8" stroke="#111111" strokeWidth="3.5" />
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="23"
+                  fill="#FFFFFF"
+                  stroke="#111111"
+                  strokeWidth="2"
+                  strokeDasharray="3 3"
+                />
+                <text x="36" y="13" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">N</text>
+                <text x="61" y="39" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">E</text>
+                <text x="36" y="64" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">S</text>
+                <text x="11" y="39" textAnchor="middle" fill="#111111" fontFamily="JetBrains Mono, monospace" fontSize="9" fontWeight="700">W</text>
+                <g
+                  style={{
+                    transform: `rotate(${wind.degrees}deg)`,
+                    transformOrigin: '36px 36px',
+                    transition: 'transform 450ms ease-out',
+                  }}
+                >
+                  <polygon points="36,12 42,36 30,36" fill="#D93829" stroke="#111111" strokeWidth="2.2" />
+                  <polygon points="36,60 42,36 30,36" fill="#FACC15" stroke="#111111" strokeWidth="2.2" />
+                </g>
+                <circle cx="36" cy="36" r="4" fill="#111111" />
+              </svg>
+              <div className="flex flex-col leading-tight">
+                <span className="font-mono text-[9px] font-bold uppercase text-[#111111]/75">
+                  NEXT SPREAD
+                </span>
+                <span className="font-headline text-headline-md text-[#D93829] uppercase leading-none">
+                  {wind.directionLabel} {wind.speedKmh} KM/H
+                </span>
+                <span className="font-mono text-[9px] font-bold uppercase text-[#111111]">
+                  {wind.degrees}° // {wind.spreadRisk}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     );

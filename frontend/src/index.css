@@ -243,3 +243,41 @@ html.dark .comic-scroll::-webkit-scrollbar-track {
 html.dark .comic-scroll::-webkit-scrollbar-thumb {
   background: #FACC15;
 }
+
+/* Force Intro Cover Modal (Gambar 1) to ALWAYS stay Light Mode */
+html.dark .force-light-modal,
+html.dark .force-light-modal .bg-bg-card {
+  background-color: #FFFFFF;
+  color: #111111;
+}
+html.dark .force-light-modal .text-ink-black {
+  color: #111111;
+}
+html.dark .force-light-modal .comic-panel {
+  border-color: #111111;
+  box-shadow: 5px 5px 0px #111111;
+}
+html.dark .force-light-modal .comic-badge {
+  border-color: #111111;
+  box-shadow: 3px 3px 0px #111111;
+}
+html.dark .force-light-modal .comic-shadow {
+  border-color: #111111;
+  box-shadow: 4px 4px 0px #111111;
+}
+
+/* Dark / Light Smooth Color Morph Transition (DM1) */
+.theme-morph-active * {
+  transition: background-color 420ms ease, color 320ms ease, border-color 320ms ease !important;
+}
+
+/* Language Switch (ID / EN) Comic Stamp Pop Transition (LG2) */
+@keyframes lg-stamp-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.985) rotate(-0.4deg); }
+  70% { transform: scale(1.008) rotate(0.2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.lg-2-anim {
+  animation: lg-stamp-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}

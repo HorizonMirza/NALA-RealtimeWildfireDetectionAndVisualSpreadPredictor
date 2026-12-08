@@ -6,6 +6,7 @@ import { TelemetryPanel } from './components/TelemetryPanel';
 import { MissionBriefingModal } from './components/MissionBriefingModal';
 import { ComicToast } from './components/ComicToast';
 import { TRANSLATIONS, type Language } from './i18n/translations';
+import { playUiSfx } from './utils/soundEffects';
 import {
   INITIAL_DETECTIONS,
   INITIAL_LOGS,
@@ -39,6 +40,9 @@ export function App() {
   });
   const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
 
+  // Locked transitions: DM1 (Smooth Morph) + LG2 (Stamp Pop) + SFX1 (Comic Pop)
+  const [langAnimClass, setLangAnimClass] = useState<string>('');
+
   const [feedMode, setFeedMode] = useState<FeedMode>('live');
   const [liveSource, setLiveSource] = useState<LiveVideoSource>('drone-sim');
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
@@ -69,6 +73,7 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const viewportRef = useRef<DroneViewportHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const t = TRANSLATIONS[lang];
   const webcamEnabled = feedMode === 'live' && liveSource === 'webcam-0' && isPatrolling;
@@ -124,21 +129,54 @@ export function App() {
     };
   }, [uploadedMedia]);
 
+  const triggerSfx = useCallback(() => {
+    playUiSfx();
+  }, []);
+
+  // Music toggle: plays SFX + starts/pauses TikTok BGM DIRECTLY inside user click gesture (no toast!)
   const handleToggleMusic = useCallback(() => {
-    setMusicEnabled((prev) => {
-      const next = !prev;
-      showToast(next ? 'MUSIC READY: ON' : 'MUSIC: MUTED');
-      return next;
-    });
-  }, [showToast]);
+    triggerSfx();
+    const audio = bgmAudioRef.current;
+    const next = !musicEnabled;
+    setMusicEnabled(next);
 
+    if (audio) {
+      audio.muted = false;
+      audio.volume = 0.75;
+      if (next) {
+        audio.play().catch((err) => {
+          console.error('BGM playback error:', err);
+        });
+      } else {
+        audio.pause();
+      }
+    }
+  }, [musicEnabled, triggerSfx]);
+
+  // Dark/Light toggle: Locked DM1 (Smooth Color Morph) + SFX
   const handleToggleDarkMode = useCallback(() => {
+    triggerSfx();
+    document.documentElement.classList.add('theme-morph-active');
     setDarkMode((prev) => !prev);
-  }, []);
+    window.setTimeout(() => {
+      document.documentElement.classList.remove('theme-morph-active');
+    }, 460);
+  }, [triggerSfx]);
 
+  // Language toggle (ID / EN): Locked LG2 (Stamp Pop) + SFX
   const handleToggleLang = useCallback(() => {
-    setLang((prev) => (prev === 'en' ? 'id' : 'en'));
-  }, []);
+    triggerSfx();
+    setLangAnimClass('lg-2-anim');
+    window.setTimeout(() => {
+      setLang((prev) => (prev === 'en' ? 'id' : 'en'));
+    }, 110);
+    window.setTimeout(() => setLangAnimClass(''), 360);
+  }, [triggerSfx]);
+
+  const handleOpenBriefing = useCallback(() => {
+    triggerSfx();
+    setBriefingOpen(true);
+  }, [triggerSfx]);
 
   const handleFileSelected = useCallback(
     async (file: File) => {
@@ -222,8 +260,11 @@ export function App() {
   );
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col gap-2.5 p-2.5 max-w-[1600px] mx-auto">
-      {/* 1. Solid Red Pop-Art Top Bar (Logo Left | NALA Center | Music + Theme + ID/EN Right) */}
+    <div className="h-screen overflow-hidden flex flex-col gap-2 p-2.5 max-w-[1600px] mx-auto">
+      {/* Background Music (TikTok Audio, Default Muted, Plays Directly on Unmute Click) */}
+      <audio ref={bgmAudioRef} src="/assets/bgm.mp3" loop preload="auto" />
+
+      {/* 1. Solid Red Pop-Art Top Bar */}
       <HeaderBanner
         t={t}
         lang={lang}
@@ -232,11 +273,13 @@ export function App() {
         onToggleDarkMode={handleToggleDarkMode}
         musicEnabled={musicEnabled}
         onToggleMusic={handleToggleMusic}
-        onOpenBriefing={() => setBriefingOpen(true)}
+        onOpenBriefing={handleOpenBriefing}
       />
 
-      {/* 2. Cinema Wide Fixed-Viewport Dashboard (L2 — No Scroll) */}
-      <main className="grid grid-cols-1 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 min-h-0 overflow-hidden">
+      {/* 2. Cinema Wide Fixed-Viewport Dashboard */}
+      <main
+        className={`grid grid-cols-1 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 min-h-0 overflow-hidden ${langAnimClass}`}
+      >
         <ControlPanel
           t={t}
           feedMode={feedMode}
@@ -291,8 +334,13 @@ export function App() {
         />
       </main>
 
-      {/* 3. Initial Intro Cover Modal */}
-      <MissionBriefingModal t={t} isOpen={briefingOpen} onClose={() => setBriefingOpen(false)} />
+      {/* 3. Initial Intro Cover Modal (Always Light Mode + Plays SFX) */}
+      <MissionBriefingModal
+        t={t}
+        isOpen={briefingOpen}
+        onClose={() => setBriefingOpen(false)}
+        onButtonSound={triggerSfx}
+      />
 
       {/* Comic Action Feedback Toast */}
       <ComicToast message={toast} onDismiss={() => setToast(null)} />

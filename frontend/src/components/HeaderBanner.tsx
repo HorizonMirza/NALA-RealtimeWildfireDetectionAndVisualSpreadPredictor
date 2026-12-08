@@ -23,6 +23,7 @@ export function HeaderBanner({
 }: HeaderBannerProps) {
   return (
     <header className="shrink-0 bg-pop-red comic-panel px-4 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+
       {/* Left: Logo Slot (replaceable later; click opens Cover) */}
       <div className="flex items-center justify-start">
         <button
@@ -64,9 +65,9 @@ export function HeaderBanner({
         </p>
       </div>
 
-      {/* Right: Music Toggle + Dark/Light Mode + Language ID/EN */}
+      {/* Right: 3 Matching Square Buttons — Music | Dark/Light | Single ID/EN */}
       <div className="flex items-center justify-end gap-2">
-        {/* Music Speaker / Muted Speaker Toggle */}
+        {/* 1. Music Speaker / Muted Speaker Toggle (Default Muted) */}
         <button
           id="toggle-music-btn"
           type="button"
@@ -84,7 +85,7 @@ export function HeaderBanner({
           </span>
         </button>
 
-        {/* Dark Mode (Moon) / Light Mode (Sun) Toggle */}
+        {/* 2. Dark Mode (Moon) / Light Mode (Sun) Toggle */}
         <button
           id="toggle-theme-btn"
           type="button"
@@ -102,33 +103,20 @@ export function HeaderBanner({
           </span>
         </button>
 
-        {/* Language Switcher: ID / EN */}
+        {/* 3. Single Square Language Toggle Button (ID / EN) */}
         <button
           id="toggle-lang-btn"
           type="button"
           onClick={onToggleLang}
           title="Switch Language (ID / EN)"
-          className="comic-badge comic-btn-press h-9 flex items-stretch overflow-hidden cursor-pointer font-mono text-[11px] font-bold uppercase"
+          aria-label="Switch Language"
+          className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer font-mono text-[12px] font-bold uppercase transition-colors duration-snap ${
+            lang === 'id'
+              ? 'bg-pop-yellow text-on-pop-yellow'
+              : 'bg-bg-card text-ink-black'
+          }`}
         >
-          <span
-            className={`px-2 flex items-center ${
-              lang === 'id'
-                ? 'bg-pop-yellow text-on-pop-yellow'
-                : 'bg-bg-card text-ink-black'
-            }`}
-          >
-            ID
-          </span>
-          <span className="w-[2px] bg-ink-black" aria-hidden="true" />
-          <span
-            className={`px-2 flex items-center ${
-              lang === 'en'
-                ? 'bg-pop-yellow text-on-pop-yellow'
-                : 'bg-bg-card text-ink-black'
-            }`}
-          >
-            EN
-          </span>
+          {lang.toUpperCase()}
         </button>
       </div>
     </header>

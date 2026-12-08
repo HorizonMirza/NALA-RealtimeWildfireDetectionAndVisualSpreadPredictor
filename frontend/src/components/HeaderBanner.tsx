@@ -94,8 +94,8 @@ export function HeaderBanner({
           aria-label={darkMode ? t.switchToLight : t.switchToDark}
           className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111] ${
             darkMode
-              ? 'bg-[#FFFFFF] text-[#111111]'
-              : 'bg-[#FACC15] text-[#111111]'
+              ? 'bg-[#FACC15] text-[#111111]'
+              : 'bg-[#FFFFFF] text-[#111111]'
           }`}
         >
           <span className="material-symbols-outlined text-title-md text-[#111111]" aria-hidden="true">

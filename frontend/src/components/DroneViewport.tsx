@@ -359,7 +359,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
     const showingUploadedVideo = feedMode === 'offline' && uploadedMedia?.type === 'video';
     const showingUploadedImage = feedMode === 'offline' && uploadedMedia?.type === 'image';
-    const imageSrc = showingUploadedImage ? uploadedMedia.url : '/assets/aerial-forest.jpg';
+    const hasOfflineMedia = showingUploadedVideo || showingUploadedImage;
 
     return (
       <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col min-h-0 h-full overflow-hidden`}>
@@ -396,6 +396,25 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 </div>
               </div>
             )
+          ) : !hasOfflineMedia ? (
+            /* UP4: Action Tilt Pop-Art Empty Upload Card */
+            <div className="relative w-full h-full halftone-bg flex items-center justify-center p-6">
+              <div className="relative max-w-md w-full">
+                <div className="absolute inset-0 bg-pop-yellow border-[3px] border-[#111111] translate-x-2.5 translate-y-2.5 -rotate-1" />
+                <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-6 flex flex-col items-center text-center gap-2.5 -rotate-1">
+                  <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    READY TO DETECT
+                  </span>
+                  <p className="font-headline text-headline-lg uppercase tracking-wider leading-none">
+                    UPLOAD YOUR MEDIA!
+                  </p>
+                  <p className="font-body text-body-md text-[#111111]/85">
+                    Unggah foto atau video drone di panel kiri untuk mulai mendeteksi api, asap, dan
+                    arah sebarannya.
+                  </p>
+                </div>
+              </div>
+            </div>
           ) : showingUploadedVideo ? (
             <video
               ref={videoRef}
@@ -410,8 +429,8 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           ) : (
             <img
               ref={imgRef}
-              src={imageSrc}
-              alt="Aerial drone surveillance view showing wildfire and smoke detections"
+              src={uploadedMedia.url}
+              alt="Uploaded drone image with wildfire and smoke detections"
               className="w-full h-full object-cover block select-none"
             />
           )}

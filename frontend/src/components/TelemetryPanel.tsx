@@ -37,10 +37,9 @@ export function TelemetryPanel({
     }
   }, [logs.length]);
 
-  const windDisplay =
-    isStreaming || feedMode === 'offline'
-      ? `${wind.directionLabel} ${wind.speedKmh} km/h`
-      : t.unknown;
+  const windDisplay = isStreaming
+    ? `${wind.directionLabel} ${wind.speedKmh} km/h`
+    : t.unknown;
 
   return (
     <aside className={`${className} flex flex-col gap-2 min-h-0 h-full overflow-hidden`}>

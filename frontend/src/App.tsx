@@ -360,7 +360,12 @@ export function App() {
           uploadedMedia={uploadedMedia}
           webcamEnabled={webcamEnabled}
           onWebcamError={handleWebcamError}
-          detections={isPatrolling || feedMode === 'offline' ? filteredDetections : []}
+          detections={
+            (feedMode === 'live' && isPatrolling) ||
+            (feedMode === 'offline' && uploadedMedia !== null)
+              ? filteredDetections
+              : []
+          }
           riskLevel={riskLevel}
           fps={fps}
           resolution={resolution}
@@ -377,11 +382,13 @@ export function App() {
           feedMode={feedMode}
           fps={fps}
           activeDetections={filteredDetections.length}
-          expandingHotspots={expandingHotspots}
-          totalEvents={totalEvents}
+          expandingHotspots={
+            feedMode === 'offline' && !uploadedMedia ? 0 : expandingHotspots
+          }
+          totalEvents={feedMode === 'offline' && !uploadedMedia ? 0 : totalEvents}
           wind={wind}
-          isStreaming={isPatrolling}
-          logs={logs}
+          isStreaming={feedMode === 'live' ? isPatrolling : uploadedMedia !== null}
+          logs={feedMode === 'offline' && !uploadedMedia ? [] : logs}
           onExportCsv={handleDownloadLog}
         />
       </main>

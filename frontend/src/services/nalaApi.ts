@@ -1,0 +1,342 @@
+import type {
+  DetectionBox,
+  TelemetryLogEvent,
+  TelemetrySnapshot,
+  WindVector,
+} from '../types/nala';
+
+const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
+const WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8000/ws/telemetry';
+
+export const nalaConfig = {
+  useMock: USE_MOCK,
+  apiBaseUrl: API_BASE_URL,
+  wsUrl: WS_URL,
+};
+
+function formatTime(date: Date): string {
+  return date.toTimeString().slice(0, 8);
+}
+
+const COMPASS_DIRS: Array<{ label: WindVector['directionLabel']; deg: number }> = [
+  { label: 'N', deg: 0 },
+  { label: 'NE', deg: 45 },
+  { label: 'E', deg: 90 },
+  { label: 'SE', deg: 135 },
+  { label: 'S', deg: 180 },
+  { label: 'SW', deg: 225 },
+  { label: 'W', deg: 270 },
+  { label: 'NW', deg: 315 },
+];
+
+function degreesToCardinal(deg: number): WindVector['directionLabel'] {
+  const normalized = ((deg % 360) + 360) % 360;
+  const idx = Math.round(normalized / 45) % 8;
+  return COMPASS_DIRS[idx].label;
+}
+
+export const INITIAL_DETECTIONS: DetectionBox[] = [
+  {
+    id: '02',
+    label: 'SMOKE',
+    classType: 'smoke',
+    confidence: 0.81,
+    bbox: { x: 0.16, y: 0.09, width: 0.41, height: 0.44 },
+  },
+  {
+    id: '01',
+    label: 'FIRE',
+    classType: 'fire',
+    confidence: 0.92,
+    bbox: { x: 0.56, y: 0.55, width: 0.25, height: 0.31 },
+    tag: 'HOTSPOT!',
+  },
+];
+
+export const INITIAL_LOGS: TelemetryLogEvent[] = [
+  {
+    id: 'init-1',
+    timestamp: '14:35:14',
+    severity: 'fire',
+    message: 'FIRE #01 [92%] HOTSPOT LOCK',
+    confidence: 0.92,
+    sector: 'B4',
+  },
+  {
+    id: 'init-2',
+    timestamp: '14:35:10',
+    severity: 'smoke',
+    message: 'SMOKE #02 [81%] PLUME DRIFT NE',
+    confidence: 0.81,
+    sector: 'B4',
+  },
+  {
+    id: 'init-3',
+    timestamp: '14:34:58',
+    severity: 'info',
+    message: 'ALT 120m // PATROL-04 ON TRACK',
+    sector: 'B4',
+  },
+  {
+    id: 'init-4',
+    timestamp: '14:34:42',
+    severity: 'fire',
+    message: 'THERMAL SPIKE +412C SECTOR B4',
+    confidence: 0.94,
+    sector: 'B4',
+  },
+  {
+    id: 'init-5',
+    timestamp: '14:34:30',
+    severity: 'smoke',
+    message: 'SMOKE #02 INITIAL DETECT [74%]',
+    confidence: 0.74,
+    sector: 'B4',
+  },
+];
+
+export const INITIAL_WIND: WindVector = {
+  directionLabel: 'NE',
+  degrees: 45,
+  speedKmh: 18,
+  spreadRisk: 'HIGH',
+};
+
+const MOCK_LOG_TEMPLATES: Array<{
+  severity: TelemetryLogEvent['severity'];
+  build: (conf: number, windDir: string, speed: number) => string;
+}> = [
+  {
+    severity: 'fire',
+    build: (conf) => `FIRE #01 [${Math.round(conf * 100)}%] HOTSPOT INTENSIFYING`,
+  },
+  {
+    severity: 'smoke',
+    build: (conf, windDir, speed) =>
+      `SMOKE #02 [${Math.round(conf * 100)}%] PLUME DRIFT ${windDir} @ ${speed}KM/H`,
+  },
+  {
+    severity: 'fire',
+    build: () => `THERMAL SPIKE +${405 + Math.floor(Math.random() * 45)}C SECTOR B4`,
+  },
+  {
+    severity: 'info',
+    build: () => `SCANNING SECTOR B4 // DRONE PATROL 04 NOMINAL`,
+  },
+  {
+    severity: 'smoke',
+    build: (conf) => `SMOKE #02 DENSITY ALERT [${Math.round(conf * 100)}%]`,
+  },
+];
+
+export interface TelemetryStreamHandle {
+  disconnect: () => void;
+}
+
+/**
+ * Connects to either the Mock Simulation Engine (default) or the FastAPI WebSocket.
+ */
+export function subscribeTelemetryStream(
+  onUpdate: (snapshot: TelemetrySnapshot) => void,
+  onStatusChange?: (connected: boolean, mode: 'mock' | 'live') => void
+): TelemetryStreamHandle {
+  if (!USE_MOCK) {
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => onStatusChange?.(true, 'live');
+      ws.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data) as TelemetrySnapshot;
+          onUpdate(payload);
+        } catch (err) {
+          console.error('[NALA WS] Invalid telemetry frame:', err);
+        }
+      };
+      ws.onerror = () => onStatusChange?.(false, 'live');
+      ws.onclose = () => onStatusChange?.(false, 'live');
+    } catch (err) {
+      console.error('[NALA WS] Connection failed:', err);
+      onStatusChange?.(false, 'live');
+    }
+
+    return {
+      disconnect: () => {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          ws.close();
+        }
+      },
+    };
+  }
+
+  // Mock Simulation Engine
+  let activeHotspots = 27;
+  let totalEvents = 347;
+  let windDeg = 45;
+  let windSpeed = 18;
+  let tick = 0;
+
+  onStatusChange?.(true, 'mock');
+
+  const intervalId = window.setInterval(() => {
+    tick += 1;
+
+    // Gentle organic wind drift
+    windDeg = (windDeg + (Math.random() * 14 - 7) + 360) % 360;
+    windSpeed = Math.max(10, Math.min(34, Math.round(windSpeed + (Math.random() * 4 - 2))));
+    const windDir = degreesToCardinal(windDeg);
+    const spreadRisk: WindVector['spreadRisk'] =
+      windSpeed >= 24 ? 'EXTREME' : windSpeed >= 16 ? 'HIGH' : 'MODERATE';
+
+    // Fluctuate hotspot count and increment event counter
+    if (tick % 3 === 0) {
+      activeHotspots = Math.max(18, Math.min(42, activeHotspots + (Math.random() > 0.45 ? 1 : -1)));
+    }
+    totalEvents += 1;
+
+    const fireConf = Math.min(0.98, Math.max(0.84, 0.92 + (Math.random() * 0.08 - 0.04)));
+    const smokeConf = Math.min(0.93, Math.max(0.72, 0.81 + (Math.random() * 0.1 - 0.05)));
+
+    const detections: DetectionBox[] = [
+      {
+        id: '02',
+        label: 'SMOKE',
+        classType: 'smoke',
+        confidence: Number(smokeConf.toFixed(2)),
+        bbox: {
+          x: 0.16 + (Math.random() * 0.02 - 0.01),
+          y: 0.09 + (Math.random() * 0.02 - 0.01),
+          width: 0.41 + (Math.random() * 0.02 - 0.01),
+          height: 0.44 + (Math.random() * 0.02 - 0.01),
+        },
+      },
+      {
+        id: '01',
+        label: 'FIRE',
+        classType: 'fire',
+        confidence: Number(fireConf.toFixed(2)),
+        bbox: {
+          x: 0.56 + (Math.random() * 0.015 - 0.0075),
+          y: 0.55 + (Math.random() * 0.015 - 0.0075),
+          width: 0.25 + (Math.random() * 0.015 - 0.0075),
+          height: 0.31 + (Math.random() * 0.015 - 0.0075),
+        },
+        tag: 'HOTSPOT!',
+      },
+    ];
+
+    const template = MOCK_LOG_TEMPLATES[tick % MOCK_LOG_TEMPLATES.length];
+    const eventConf = template.severity === 'fire' ? fireConf : smokeConf;
+    const newLogEvent: TelemetryLogEvent = {
+      id: `sim-${Date.now()}-${tick}`,
+      timestamp: formatTime(new Date()),
+      severity: template.severity,
+      message: template.build(eventConf, windDir, windSpeed),
+      confidence: template.severity === 'info' ? undefined : Number(eventConf.toFixed(2)),
+      sector: 'B4',
+    };
+
+    onUpdate({
+      activeHotspots,
+      totalEvents,
+      riskLevel: fireConf > 0.88 || windSpeed >= 22 ? 'EXTREME' : 'HIGH',
+      fps: 29 + Math.floor(Math.random() * 3),
+      resolution: '1080P',
+      wind: {
+        directionLabel: windDir,
+        degrees: Math.round(windDeg),
+        speedKmh: windSpeed,
+        spreadRisk,
+      },
+      detections,
+      newLogEvent,
+    });
+  }, 2500);
+
+  return {
+    disconnect: () => {
+      window.clearInterval(intervalId);
+    },
+  };
+}
+
+/**
+ * Uploads drone video or image to FastAPI for inference (or returns mock detections).
+ */
+export async function uploadMediaForDetection(file: File): Promise<{
+  detections: DetectionBox[];
+  message: string;
+}> {
+  if (USE_MOCK) {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return {
+      detections: INITIAL_DETECTIONS,
+      message: `MOCK INFERENCE READY FOR ${file.name.toUpperCase()}`,
+    };
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await fetch(`${API_BASE_URL}/api/detect/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Upload inference failed (${response.status})`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Exports Telemetry Event Log as a downloadable CSV file (or fetches from FastAPI in live mode).
+ */
+export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promise<void> {
+  if (!USE_MOCK) {
+    const response = await fetch(`${API_BASE_URL}/api/export/log`);
+    if (response.ok) {
+      const blob = await response.blob();
+      triggerBrowserDownload(blob, `nala-telemetry-log-${Date.now()}.csv`);
+      return;
+    }
+  }
+
+  const header = ['timestamp', 'severity', 'confidence', 'sector', 'message'];
+  const rows = logs.map((log) => [
+    log.timestamp,
+    log.severity.toUpperCase(),
+    log.confidence !== undefined ? `${Math.round(log.confidence * 100)}%` : '',
+    log.sector ?? 'B4',
+    `"${log.message.replace(/"/g, '""')}"`,
+  ]);
+
+  const csvContent = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  triggerBrowserDownload(blob, `nala-telemetry-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`);
+}
+
+/**
+ * Requests tracked video from FastAPI in live mode.
+ * In Mock Mode, DroneViewport handles direct Canvas WebM/PNG recording.
+ */
+export async function fetchBackendTrackedVideo(): Promise<Blob> {
+  const response = await fetch(`${API_BASE_URL}/api/export/video`);
+  if (!response.ok) {
+    throw new Error(`Backend video export failed (${response.status})`);
+  }
+  return response.blob();
+}
+
+export function triggerBrowserDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

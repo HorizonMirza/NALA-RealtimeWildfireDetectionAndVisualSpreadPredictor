@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="halftone-dark" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r="2.2" fill="#111111" fill-opacity="0.18"/>
+    </pattern>
+    <pattern id="halftone-red" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="2" fill="#D93829" fill-opacity="0.22"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="#FAF5E8"/>
+  <!-- Radial Pop-Art Sunburst Rays from Center (800, 450) -->
+  <g stroke="#111111" stroke-width="4" stroke-linejoin="round">
+    <polygon points="800,450 620,-100 980,-100" fill="#D93829"/>
+    <polygon points="800,450 1160,-100 1560,-100" fill="#FACC15"/>
+    <polygon points="800,450 1750,20 1750,320" fill="#D93829"/>
+    <polygon points="800,450 1750,480 1750,820" fill="#FACC15"/>
+    <polygon points="800,450 1560,1000 1160,1000" fill="#D93829"/>
+    <polygon points="800,450 980,1000 620,1000" fill="#FACC15"/>
+    <polygon points="800,450 440,1000 40,1000" fill="#D93829"/>
+    <polygon points="800,450 -150,820 -150,480" fill="#FACC15"/>
+    <polygon points="800,450 -150,320 -150,20" fill="#D93829"/>
+    <polygon points="800,450 40,-100 440,-100" fill="#FACC15"/>
+  </g>
+  <!-- Ben-Day Halftone Overlay -->
+  <rect width="1600" height="900" fill="url(#halftone-dark)"/>
+  <!-- Corner Comic Starbursts -->
+  <polygon points="110,90 140,145 205,130 165,180 215,225 150,220 135,280 95,225 35,245 65,185 15,150 80,145" fill="#FACC15" stroke="#111111" stroke-width="5"/>
+  <polygon points="1490,780 1515,725 1575,740 1535,690 1585,645 1520,650 1505,590 1465,645 1405,625 1435,685 1385,720 1450,725" fill="#2563EB" stroke="#111111" stroke-width="5"/>
+</svg>

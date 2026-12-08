@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-paper: #FAF5E8;
+  --bg-card: #FFFFFF;
+  --ink-black: #111111;
+  --pop-red: #D93829;
+  --pop-yellow: #FACC15;
+  --pop-blue: #2563EB;
+  --pop-blue-dark: #1E3A8A;
+  --pop-orange: #EA580C;
+  --halftone-dot: rgba(17, 17, 17, 0.14);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-paper);
+    color: var(--ink-black);
+    font-family: 'Comic Neue', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Material Symbols alignment */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* Ben-Day Halftone Dot Patterns */
+.halftone-bg {
+  background-color: #FAF5E8;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.14) 1.35px, transparent 1.35px);
+  background-size: 10px 10px;
+}
+
+.halftone-red {
+  background-color: #D93829;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1.5px, transparent 1.5px);
+  background-size: 9px 9px;
+}
+
+.halftone-yellow {
+  background-color: #FACC15;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1.4px, transparent 1.4px);
+  background-size: 8px 8px;
+}
+
+/* Signature Comic Ink Panels & Hard Offset Shadows */
+.comic-panel {
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0px #111111;
+  border-radius: 2px;
+}
+
+.comic-shadow {
+  border: 3px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+  border-radius: 2px;
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+}
+
+.comic-shadow:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.comic-shadow:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.comic-badge {
+  border: 3px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.comic-btn-press {
+  transition: transform 100ms ease-out, box-shadow 100ms ease-out;
+}
+
+.comic-btn-press:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+/* 3D Extruded Comic Title & Outlines */
+.nala-title-3d {
+  text-shadow: 3px 3px 0px #111111, 5px 5px 0px #111111;
+  -webkit-text-stroke: 2px #111111;
+}
+
+.comic-text-outline {
+  text-shadow: 2px 2px 0px #111111;
+}
+
+/* Comic Speech Bubble */
+@layer components {
+  .speech-bubble {
+    border: 3px solid #111111;
+    box-shadow: 4px 4px 0px #111111;
+  }
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  left: 22px;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 14px solid #111111;
+}
+
+.speech-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  left: 24px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 10px solid #FFFFFF;
+  z-index: 1;
+}
+
+/* Comic Scrollbar for Telemetry Log */
+.comic-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.comic-scroll::-webkit-scrollbar-track {
+  background: #FAF5E8;
+  border-left: 2px solid #111111;
+}
+
+.comic-scroll::-webkit-scrollbar-thumb {
+  background: #111111;
+}
+
+/* START MONITORING! Yellow Flash Hover Effect (H2) */
+.btn-yellow-flash:hover {
+  background-color: #FACC15;
+  color: #111111;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px #111111;
+}
+.btn-yellow-flash:hover .btn-pop-badge {
+  opacity: 1;
+  transform: scale(1) rotate(8deg);
+}
+
+/* Modal -> Dashboard Comic Zoom Blast Transition (T1, Slower) */
+@keyframes tr-zoom-blast-card {
+  0% { transform: scale(1) rotate(-1deg); opacity: 1; }
+  28% { transform: scale(0.92) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(1.6) rotate(5deg); opacity: 0; }
+}
+@keyframes tr-zoom-blast-bg {
+  0% { transform: scale(1); opacity: 1; }
+  25% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+.tr-zoom-blast-card {
+  animation: tr-zoom-blast-card 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.tr-zoom-blast-bg {
+  animation: tr-zoom-blast-bg 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

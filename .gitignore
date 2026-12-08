@@ -1,0 +1,25 @@
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.env
+*.local
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+backend/.env
+
+# Large ML Weights & Datasets
+backend/models/*.pt
+backend/models/*.pth
+backend/models/*.onnx
+backend/models/*.engine
+backend/models/*.weights
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

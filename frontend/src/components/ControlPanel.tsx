@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { FeedMode, LiveVideoSource, UploadedMedia } from '../types/nala';
+import type { FeedMode, UploadedMedia } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
 import { ModelArchitectureSlot } from './slots/ModelArchitectureSlot';
 import { DetectionParametersSlot } from './slots/DetectionParametersSlot';
@@ -8,8 +8,6 @@ interface ControlPanelProps {
   t: TranslationStrings;
   feedMode: FeedMode;
   onFeedModeChange: (mode: FeedMode) => void;
-  liveSource: LiveVideoSource;
-  onLiveSourceChange: (source: LiveVideoSource) => void;
   uploadedMedia: UploadedMedia | null;
   onFileSelected: (file: File) => void;
   isPatrolling: boolean;
@@ -34,8 +32,6 @@ export function ControlPanel({
   t,
   feedMode,
   onFeedModeChange,
-  liveSource,
-  onLiveSourceChange,
   uploadedMedia,
   onFileSelected,
   isPatrolling,
@@ -105,22 +101,22 @@ export function ControlPanel({
         {/* Mode-Specific Source Section */}
         {feedMode === 'live' ? (
           <section className="flex flex-col gap-1">
-            <label
-              htmlFor="video-source-select"
-              className="font-headline text-title-md uppercase tracking-wide leading-none"
-            >
+            <span className="font-headline text-title-md uppercase tracking-wide leading-none">
               {t.videoSource}
-            </label>
-            <select
-              id="video-source-select"
-              value={liveSource}
-              onChange={(e) => onLiveSourceChange(e.target.value as LiveVideoSource)}
-              className="w-full bg-bg-paper border-[3px] border-ink-black px-2 py-1.5 font-mono text-[11px] font-bold uppercase cursor-pointer outline-none"
-            >
-              <option value="drone-sim">Drone Feed (Sim)</option>
-              <option value="webcam-0">Webcam (0)</option>
-              <option value="rtsp-stream">RTSP Stream</option>
-            </select>
+            </span>
+            <div className="w-full bg-bg-paper border-[3px] border-ink-black px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                  videocam
+                </span>
+                <span>WEBCAM (0)</span>
+              </span>
+              <span
+                className={`inline-block w-2.5 h-2.5 rounded-full border border-ink-black ${
+                  isPatrolling ? 'bg-pop-red animate-pulse' : 'bg-ink-black/40'
+                }`}
+              />
+            </div>
           </section>
         ) : (
           <section className="flex flex-col gap-1">

@@ -22,7 +22,6 @@ import type {
   DetectionBox,
   DroneCoordinates,
   FeedMode,
-  LiveVideoSource,
   RiskLevel,
   TelemetryLogEvent,
   UploadedMedia,
@@ -44,7 +43,6 @@ export function App() {
   const [langAnimClass, setLangAnimClass] = useState<string>('');
 
   const [feedMode, setFeedMode] = useState<FeedMode>('live');
-  const [liveSource, setLiveSource] = useState<LiveVideoSource>('drone-sim');
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
 
   // Mandatory ML settings
@@ -76,7 +74,7 @@ export function App() {
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const t = TRANSLATIONS[lang];
-  const webcamEnabled = feedMode === 'live' && liveSource === 'webcam-0' && isPatrolling;
+  const webcamEnabled = feedMode === 'live' && isPatrolling && !briefingOpen;
 
   const filteredDetections = useMemo(
     () => detections.filter((d) => d.confidence >= confidenceThreshold),
@@ -257,7 +255,7 @@ export function App() {
 
   const handleWebcamError = useCallback(
     (reason: string) => {
-      setLiveSource('drone-sim');
+      setIsPatrolling(false);
       showToast(reason.toUpperCase());
     },
     [showToast]
@@ -288,8 +286,6 @@ export function App() {
           t={t}
           feedMode={feedMode}
           onFeedModeChange={setFeedMode}
-          liveSource={liveSource}
-          onLiveSourceChange={setLiveSource}
           uploadedMedia={uploadedMedia}
           onFileSelected={handleFileSelected}
           isPatrolling={isPatrolling}

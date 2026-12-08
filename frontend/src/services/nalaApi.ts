@@ -317,31 +317,60 @@ export async function uploadMediaForDetection(file: File): Promise<{
   return response.json();
 }
 
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function formatNalaFilename(ext: string): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const day = now.getDate();
+  const month = MONTH_NAMES[now.getMonth()];
+  const year = now.getFullYear();
+  return `Nala - ${hh}.${mm} - ${day} ${month} ${year}.${ext}`;
+}
+
 /**
  * Exports Telemetry Event Log as a downloadable CSV file (or fetches from FastAPI in live mode).
  */
 export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promise<void> {
+  const filename = formatNalaFilename('csv');
+
   if (!USE_MOCK) {
     const response = await fetch(`${API_BASE_URL}/api/export/log`);
     if (response.ok) {
       const blob = await response.blob();
-      triggerBrowserDownload(blob, `nala-telemetry-log-${Date.now()}.csv`);
+      triggerBrowserDownload(blob, filename);
       return;
     }
   }
 
-  const header = ['timestamp', 'severity', 'confidence', 'sector', 'message'];
-  const rows = logs.map((log) => [
+  const header = ['timestamp_sec', 'frame_id', 'track_id', 'class_name', 'timestamp', 'confidence', 'message'];
+  const rows = logs.map((log, idx) => [
+    (log.timestampSec ?? idx * 0.5).toFixed(2),
+    log.frameId ?? idx,
+    log.trackId ?? '',
+    log.className ?? log.severity.toUpperCase(),
     log.timestamp,
-    log.severity.toUpperCase(),
     log.confidence !== undefined ? `${Math.round(log.confidence * 100)}%` : '',
-    log.sector ?? 'B4',
     `"${log.message.replace(/"/g, '""')}"`,
   ]);
 
   const csvContent = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  triggerBrowserDownload(blob, `nala-telemetry-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`);
+  triggerBrowserDownload(blob, filename);
 }
 
 /**

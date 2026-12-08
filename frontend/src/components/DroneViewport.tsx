@@ -30,6 +30,101 @@ interface DroneViewportProps {
   className?: string;
 }
 
+function drawPillTag(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  bg: string,
+  fg: string,
+  maxWidth: number,
+  withShadow = true
+) {
+  ctx.font = '700 10.5px "JetBrains Mono", monospace';
+  const metrics = ctx.measureText(text);
+  const padX = 7;
+  const tagH = 20;
+  const tagW = Math.min(metrics.width + padX * 2, Math.max(maxWidth, 95));
+
+  if (withShadow) {
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(x + 2, y + 2, tagW, tagH);
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, tagW, tagH);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, tagW, tagH);
+  ctx.fillStyle = fg;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + padX, y + tagH / 2 + 0.5, tagW - padX * 1.5);
+}
+
+function drawSpreadVector(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  startY: number,
+  rad: number,
+  len: number,
+  width: number,
+  height: number,
+  wind: WindVector
+) {
+  const tipX = startX + Math.cos(rad) * len;
+  const tipY = startY + Math.sin(rad) * len;
+
+  ctx.save();
+  // BX3 Spread Cone (clean minimal yellow cone)
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.arc(startX, startY, len * 1.04, rad - 0.3, rad + 0.3);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+  ctx.fill();
+  ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // BX3 Vector Shaft
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.lineTo(tipX, tipY);
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // BX3 Arrowhead
+  const headLen = 13;
+  const a1 = rad + Math.PI * 0.82;
+  const a2 = rad - Math.PI * 0.82;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX + Math.cos(a1) * headLen, tipY + Math.sin(a1) * headLen);
+  ctx.lineTo(tipX + Math.cos(a2) * headLen, tipY + Math.sin(a2) * headLen);
+  ctx.closePath();
+  ctx.fillStyle = '#D93829';
+  ctx.fill();
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Non-overlapping Spread Tag past the arrow tip
+  const spreadTag = `SPREAD → ${wind.directionLabel} (${wind.speedKmh} KM/H)`;
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  const tagW = ctx.measureText(spreadTag).width + 14;
+  const tagH = 19;
+  const offsetX = Math.cos(rad) * 14;
+  const offsetY = Math.sin(rad) * 14;
+  const clampedX = Math.max(8, Math.min(width - tagW - 8, tipX + offsetX - tagW / 2));
+  const clampedY = Math.max(8, Math.min(height - tagH - 8, tipY + offsetY - tagH / 2));
+
+  drawPillTag(ctx, clampedX, clampedY, spreadTag, '#FACC15', '#111111', tagW, false);
+  ctx.restore();
+}
+
 function drawComicDetections(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -39,142 +134,39 @@ function drawComicDetections(
   spreadWindowFrames: number,
   windAlpha: number
 ) {
-  // Convert compass degrees (0 = N/up, 90 = E/right) to canvas radians
   const rad = ((wind.degrees - 90) * Math.PI) / 180;
-  const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.14);
-  const windowFactor = 0.75 + (spreadWindowFrames / 120) * 0.5;
-  const alphaFactor = 0.8 + windAlpha * 0.4;
-  const arrowLen = Math.min(Math.min(width, height) * 0.34, baseReach * windowFactor * alphaFactor);
+  const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.12);
+  const windowFactor = 0.75 + (spreadWindowFrames / 120) * 0.45;
+  const alphaFactor = 0.8 + windAlpha * 0.35;
+  const arrowLen = Math.min(Math.min(width, height) * 0.28, baseReach * windowFactor * alphaFactor);
 
   for (const det of detections) {
     const x = Math.round(det.bbox.x * width);
     const y = Math.round(det.bbox.y * height);
     const w = Math.round(det.bbox.width * width);
     const h = Math.round(det.bbox.height * height);
-
     const isFire = det.classType === 'fire';
     const boxColor = isFire ? '#D93829' : '#FACC15';
     const textColor = isFire ? '#FFFFFF' : '#111111';
     const pct = Math.round(det.confidence * 100);
-    const labelText = det.tag
-      ? `ID: ${det.id} ${det.label} [${pct}%] // ${det.tag}`
-      : `ID: ${det.id} ${det.label} [${pct}%]`;
+    const fullLabel = `ID:${det.id} ${det.label} [${pct}%]`;
+    const labelY = Math.max(4, y - 24);
 
-    // For FIRE detections, draw predicted spread cone + directional arrow first
-    if (isFire) {
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      const spreadHalfAngle = 0.34; // ~19.5 deg cone half-angle
-      const tipX = cx + Math.cos(rad) * arrowLen;
-      const tipY = cy + Math.sin(rad) * arrowLen;
-
-      // 1. Predicted Fire Spread Cone
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, arrowLen * 1.08, rad - spreadHalfAngle, rad + spreadHalfAngle);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(217, 56, 41, 0.24)';
-      ctx.fill();
-      ctx.setLineDash([8, 5]);
-      ctx.strokeStyle = '#FACC15';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
-
-      // 2. Bold Pop-Art Vector Arrow (Ink Outline + Yellow Shaft)
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(tipX, tipY);
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 9;
-      ctx.stroke();
-
-      ctx.strokeStyle = '#FACC15';
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-
-      // Arrowhead
-      const headLen = 18;
-      const a1 = rad + Math.PI * 0.82;
-      const a2 = rad - Math.PI * 0.82;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY);
-      ctx.lineTo(tipX + Math.cos(a1) * headLen, tipY + Math.sin(a1) * headLen);
-      ctx.lineTo(tipX + Math.cos(a2) * headLen, tipY + Math.sin(a2) * headLen);
-      ctx.closePath();
-      ctx.fillStyle = '#D93829';
-      ctx.fill();
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Origin hotspot dot
-      ctx.beginPath();
-      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#FACC15';
-      ctx.fill();
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      // Spread Prediction Label at Arrow Tip
-      const spreadTag = `SPREAD → ${wind.directionLabel} (${wind.speedKmh} KM/H)`;
-      ctx.font = '700 10px "JetBrains Mono", monospace';
-      const tagW = ctx.measureText(spreadTag).width + 14;
-      const tagH = 20;
-      const clampedX = Math.max(8, Math.min(width - tagW - 8, tipX - tagW / 2));
-      const clampedY = Math.max(8, Math.min(height - tagH - 8, tipY - tagH - 10));
-
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(clampedX + 2, clampedY + 2, tagW, tagH);
-      ctx.fillStyle = '#FACC15';
-      ctx.fillRect(clampedX, clampedY, tagW, tagH);
-      ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(clampedX, clampedY, tagW, tagH);
-      ctx.fillStyle = '#111111';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(spreadTag, clampedX + 7, clampedY + tagH / 2 + 0.5);
-      ctx.restore();
-    }
-
-    // Outer ink border
+    // BX5: Soft Heatmap Zone Box
+    ctx.fillStyle = isFire ? 'rgba(217, 56, 41, 0.18)' : 'rgba(250, 204, 21, 0.16)';
+    ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 5;
     ctx.strokeRect(x, y, w, h);
-
-    // Colored comic frame
     ctx.strokeStyle = boxColor;
-    ctx.lineWidth = 3.5;
-    ctx.strokeRect(x, y, w, h);
-
-    // Label banner at top-left of box
-    ctx.font = '700 11px "JetBrains Mono", monospace';
-    const metrics = ctx.measureText(labelText);
-    const padX = 8;
-    const tagH = 22;
-    const tagW = Math.min(metrics.width + padX * 2, Math.max(w, 120));
-
-    // Hard offset shadow for label
-    ctx.fillStyle = '#111111';
-    ctx.fillRect(x + 2, y + 2, tagW, tagH);
-
-    // Label background
-    ctx.fillStyle = boxColor;
-    ctx.fillRect(x, y, tagW, tagH);
-
-    // Label ink border
-    ctx.strokeStyle = '#111111';
     ctx.lineWidth = 2.5;
-    ctx.strokeRect(x, y, tagW, tagH);
+    ctx.strokeRect(x, y, w, h);
+    drawPillTag(ctx, x, labelY, fullLabel, boxColor, textColor, w);
 
-    // Label text
-    ctx.fillStyle = textColor;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, x + padX, y + tagH / 2 + 0.5, tagW - padX * 1.5);
+    // BX3: Clean Fire Spread Vector
+    if (isFire) {
+      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, wind);
+    }
   }
 }
 
@@ -202,7 +194,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
     const webcamActive = feedMode === 'live' && webcamEnabled && webcamStream !== null;
 
-    // Manage browser Webcam stream when enabled in Live Stream mode
     useEffect(() => {
       let activeStream: MediaStream | null = null;
       let cancelled = false;
@@ -241,7 +232,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       };
     }, [feedMode, webcamEnabled, onWebcamError]);
 
-    // Attach MediaStream to <video> AFTER it is mounted in the DOM
     useEffect(() => {
       const videoEl = webcamVideoRef.current;
       if (!videoEl) return;
@@ -253,7 +243,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       }
     }, [webcamStream, webcamActive]);
 
-    // Sync Canvas 2D overlay with container dimensions & redraw detections
     useEffect(() => {
       const container = containerRef.current;
       const canvas = overlayCanvasRef.current;
@@ -285,7 +274,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       return () => observer.disconnect();
     }, [detections, wind, spreadWindowFrames, windAlpha]);
 
-    // Export annotated WebM clip (or PNG fallback) directly from composite canvas
     useImperativeHandle(ref, () => ({
       exportAnnotatedMedia: async () => {
         const width = 960;
@@ -310,7 +298,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
           drawComicDetections(ctx, width, height, detections, wind, spreadWindowFrames, windAlpha);
 
-          // Watermark telemetry stamp
           ctx.fillStyle = '#FAF5E8';
           ctx.fillRect(14, height - 38, 330, 26);
           ctx.strokeStyle = '#111111';
@@ -328,7 +315,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
         drawFrame();
 
-        // Try MediaRecorder WebM capture (2.5s annotated clip)
         if (typeof MediaRecorder !== 'undefined' && typeof exportCanvas.captureStream === 'function') {
           const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
             ? 'video/webm;codecs=vp9'
@@ -352,23 +338,16 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 resolve('webm');
               };
 
-              let frameTimer = 0;
-              const pump = () => {
-                drawFrame();
-                frameTimer = window.requestAnimationFrame(pump);
-              };
-              pump();
-
               recorder.start();
+              const frameInterval = window.setInterval(drawFrame, 42);
               window.setTimeout(() => {
-                window.cancelAnimationFrame(frameTimer);
+                window.clearInterval(frameInterval);
                 if (recorder.state !== 'inactive') recorder.stop();
-              }, 2200);
+              }, 2400);
             });
           }
         }
 
-        // Fallback: Annotated PNG snapshot
         const blob = await new Promise<Blob | null>((resolve) =>
           exportCanvas.toBlob(resolve, 'image/png')
         );
@@ -384,7 +363,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
     return (
       <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col min-h-0 h-full overflow-hidden`}>
-        {/* Clean Video/Image Frame with Canvas 2D Bounding Box + Spread Vector Overlay */}
         <div
           ref={containerRef}
           className="relative w-full min-h-0 flex-1 border-[3px] border-ink-black overflow-hidden bg-ink-black"
@@ -400,13 +378,22 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 className="w-full h-full object-cover block"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#141418] text-[#FAF5E8] p-4 text-center">
-                <span className="material-symbols-outlined text-[48px] text-pop-yellow" aria-hidden="true">
-                  videocam_off
-                </span>
-                <p className="font-headline text-headline-md uppercase tracking-wider text-pop-yellow">
-                  CAMERA STANDBY
-                </p>
+              /* CS4: Sunburst Action Card Standby */
+              <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#FAF5E8]">
+                <img
+                  src="/demo-bg/bg-1.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+                />
+                <div className="relative z-10 comic-panel bg-[#FFFFFF] text-[#111111] px-7 py-5 text-center flex flex-col items-center gap-2">
+                  <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
+                    LIVE FEED PAUSED
+                  </span>
+                  <p className="font-headline text-headline-lg uppercase tracking-wider text-[#111111]">
+                    CAMERA READY
+                  </p>
+                </div>
               </div>
             )
           ) : showingUploadedVideo ? (
@@ -429,7 +416,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             />
           )}
 
-          {/* Canvas 2D Comic Bounding Box + Spread Vector Overlay */}
+          {/* Canvas 2D BX5 Heatmap Boxes + BX3 Spread Vector Overlay */}
           <canvas
             ref={overlayCanvasRef}
             aria-label="Wildfire and smoke bounding box and spread predictor overlay"

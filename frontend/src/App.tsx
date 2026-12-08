@@ -265,10 +265,9 @@ export function App() {
       if (next) {
         setFeedMode('live');
       }
-      showToast(next ? 'LIVE STREAM STARTED' : 'LIVE STREAM STOPPED');
       return next;
     });
-  }, [showToast]);
+  }, []);
 
   const handleDownloadVideo = useCallback(async () => {
     setIsExportingVideo(true);

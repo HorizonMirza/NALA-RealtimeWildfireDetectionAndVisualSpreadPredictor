@@ -22,21 +22,20 @@ export function HeaderBanner({
   onOpenBriefing,
 }: HeaderBannerProps) {
   return (
-    <header className="shrink-0 bg-pop-red comic-panel px-4 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-
-      {/* Left: Large Floating NALA Mascot Logo (No Box; Click opens Cover) */}
-      <div className="flex items-center justify-start">
+    <header className="relative z-20 overflow-visible shrink-0 bg-pop-red comic-panel px-4 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      {/* Left: Flying Breakout NALA Mascot Logo (LOGO 5; Click opens Cover) */}
+      <div className="flex items-center justify-start overflow-visible">
         <button
           id="open-briefing-btn"
           type="button"
           onClick={onOpenBriefing}
           title={t.logoTooltip}
-          className="bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer shrink-0 transition-transform duration-snap hover:scale-105 active:scale-95"
+          className="relative z-30 -my-5 -ml-1 bg-transparent border-0 p-0 cursor-pointer"
         >
           <img
             src="/assets/nala-logo.png"
             alt="NALA Logo"
-            className="h-12 md:h-14 w-auto object-contain block select-none drop-shadow-[2px_2px_0px_#111111]"
+            className="nala-drone-float h-[76px] w-auto object-contain block select-none drop-shadow-[3px_5px_0px_#111111] hover:scale-110 transition-transform duration-snap"
           />
         </button>
       </div>
@@ -71,7 +70,7 @@ export function HeaderBanner({
           </span>
         </button>
 
-        {/* 2. Dark Mode (Moon) / Light Mode (Sun) Toggle (Yellow <-> White) */}
+        {/* 2. Dark Mode (Moon) / Light Mode (Sun) Toggle (Light = White, Dark = Yellow) */}
         <button
           id="toggle-theme-btn"
           type="button"

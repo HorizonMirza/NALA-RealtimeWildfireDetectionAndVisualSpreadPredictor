@@ -99,6 +99,17 @@ export function App() {
     }
   }, [routePath]);
 
+  // Sync dynamic browser tab title per route
+  useEffect(() => {
+    if (isCoverPage) {
+      document.title = 'NALA - Welcome';
+    } else if (isDashboardPage) {
+      document.title = 'NALA - App';
+    } else {
+      document.title = 'NALA - 404 Not Found';
+    }
+  }, [isCoverPage, isDashboardPage]);
+
   useEffect(() => {
     const handlePopState = () => {
       setRoutePath(normalizePath(window.location.pathname));

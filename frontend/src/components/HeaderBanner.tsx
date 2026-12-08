@@ -24,19 +24,19 @@ export function HeaderBanner({
   return (
     <header className="shrink-0 bg-pop-red comic-panel px-4 py-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
 
-      {/* Left: NALA Mascot Logo (click opens Cover) */}
+      {/* Left: Large Floating NALA Mascot Logo (No Box; Click opens Cover) */}
       <div className="flex items-center justify-start">
         <button
           id="open-briefing-btn"
           type="button"
           onClick={onOpenBriefing}
           title={t.logoTooltip}
-          className="bg-[#FFFFFF] border-[3px] border-[#111111] p-0.5 rounded-sm comic-badge comic-btn-press flex items-center justify-center cursor-pointer shrink-0 transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111]"
+          className="bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer shrink-0 transition-transform duration-snap hover:scale-105 active:scale-95"
         >
           <img
             src="/assets/nala-logo.png"
             alt="NALA Logo"
-            className="w-10 h-10 object-contain block select-none"
+            className="h-12 md:h-14 w-auto object-contain block select-none drop-shadow-[2px_2px_0px_#111111]"
           />
         </button>
       </div>

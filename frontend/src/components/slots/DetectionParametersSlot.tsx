@@ -1,64 +1,105 @@
 import type { DetectionParametersSlotProps } from '../../types/nala';
 
 /**
- * Modular slot for future Confidence & IoU threshold sliders.
- * Plug in live parameter bindings once inference backend is connected.
+ * Modular slot for the 4 mandatory detection & spread prediction parameters:
+ * Confidence Threshold, IoU Threshold, Spread Window (Frames), and Wind Alpha.
  */
 export function DetectionParametersSlot({
-  confidenceThreshold,
-  iouThreshold,
+  confidenceThreshold = 0.25,
+  iouThreshold = 0.45,
+  spreadWindowFrames = 30,
+  windAlpha = 0.7,
   onConfidenceChange,
   onIouChange,
+  onSpreadWindowChange,
+  onWindAlphaChange,
 }: DetectionParametersSlotProps) {
-  const isInteractive = Boolean(onConfidenceChange && onIouChange);
-
   return (
     <section
-      aria-label="Detection Parameters Slot"
-      className="border-[3px] border-ink-black bg-bg-paper p-2 rounded-sm flex flex-col gap-1.5"
+      aria-label="Detection Parameters"
+      className="border-[3px] border-ink-black bg-bg-paper p-2 rounded-sm flex flex-col gap-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
-        <h3 className="font-headline text-title-md uppercase tracking-wide">DETECTION PARAMETERS</h3>
-        <span className="bg-bg-card text-ink-black border-2 border-ink-black px-gutter-xs py-0.5 font-mono text-mono-sm uppercase">
-          {isInteractive ? 'LIVE' : 'SLOT'}
-        </span>
-      </div>
+      <h3 className="font-headline text-title-md uppercase tracking-wide leading-none">
+        SETTINGS
+      </h3>
 
-      {isInteractive ? (
-        <div className="flex flex-col gap-gutter-sm bg-bg-card border-2 border-ink-black p-gutter-sm">
-          <label className="flex flex-col gap-1 font-mono text-mono-sm">
-            <span>CONFIDENCE: {Math.round((confidenceThreshold ?? 0.5) * 100)}%</span>
-            <input
-              type="range"
-              min={0.1}
-              max={0.95}
-              step={0.05}
-              value={confidenceThreshold ?? 0.5}
-              onChange={(e) => onConfidenceChange?.(parseFloat(e.target.value))}
-              className="accent-pop-red"
-            />
-          </label>
-          <label className="flex flex-col gap-1 font-mono text-mono-sm">
-            <span>IOU: {Math.round((iouThreshold ?? 0.45) * 100)}%</span>
-            <input
-              type="range"
-              min={0.1}
-              max={0.95}
-              step={0.05}
-              value={iouThreshold ?? 0.45}
-              onChange={(e) => onIouChange?.(parseFloat(e.target.value))}
-              className="accent-pop-blue"
-            />
-          </label>
-        </div>
-      ) : (
-        <div className="border-2 border-dashed border-ink-black bg-bg-card px-2 py-1.5 text-center">
-          <p className="font-mono text-[11px] uppercase leading-tight">CONFIDENCE &amp; IOU SLIDERS</p>
-          <p className="font-mono text-[9px] text-ink-black/70 uppercase">
-            MODULAR PARAMETER SLOT
-          </p>
-        </div>
-      )}
+      <div className="flex flex-col gap-2 bg-bg-card border-2 border-ink-black p-2">
+        {/* 1. Confidence Threshold */}
+        <label className="flex flex-col gap-0.5">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
+            <span>Confidence</span>
+            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+              {confidenceThreshold.toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.05}
+            max={0.95}
+            step={0.05}
+            value={confidenceThreshold}
+            onChange={(e) => onConfidenceChange?.(parseFloat(e.target.value))}
+            className="w-full accent-pop-red cursor-pointer h-1.5"
+          />
+        </label>
+
+        {/* 2. IoU Threshold */}
+        <label className="flex flex-col gap-0.5">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
+            <span>IoU Threshold</span>
+            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+              {iouThreshold.toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.1}
+            max={0.95}
+            step={0.05}
+            value={iouThreshold}
+            onChange={(e) => onIouChange?.(parseFloat(e.target.value))}
+            className="w-full accent-pop-red cursor-pointer h-1.5"
+          />
+        </label>
+
+        {/* 3. Spread Window (Frames) */}
+        <label className="flex flex-col gap-0.5">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
+            <span>Spread Window</span>
+            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+              {spreadWindowFrames}f
+            </span>
+          </div>
+          <input
+            type="range"
+            min={5}
+            max={120}
+            step={5}
+            value={spreadWindowFrames}
+            onChange={(e) => onSpreadWindowChange?.(parseInt(e.target.value, 10))}
+            className="w-full accent-pop-blue cursor-pointer h-1.5"
+          />
+        </label>
+
+        {/* 4. Fire vs. Smoke Wind Weight (Alpha) */}
+        <label className="flex flex-col gap-0.5">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
+            <span>Wind Weight (α)</span>
+            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+              {windAlpha.toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={windAlpha}
+            onChange={(e) => onWindAlphaChange?.(parseFloat(e.target.value))}
+            className="w-full accent-pop-blue cursor-pointer h-1.5"
+          />
+        </label>
+      </div>
     </section>
   );
 }

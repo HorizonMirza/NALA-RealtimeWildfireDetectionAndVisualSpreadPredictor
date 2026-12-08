@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HeaderBanner } from './components/HeaderBanner';
 import { ControlPanel } from './components/ControlPanel';
 import { DroneViewport, type DroneViewportHandle } from './components/DroneViewport';
@@ -20,6 +20,7 @@ import type {
   DetectionBox,
   DroneCoordinates,
   FeedMode,
+  LiveVideoSource,
   RiskLevel,
   TelemetryLogEvent,
   UploadedMedia,
@@ -29,11 +30,18 @@ import type {
 export function App() {
   const [briefingOpen, setBriefingOpen] = useState(true);
   const [feedMode, setFeedMode] = useState<FeedMode>('live');
-  const [webcamEnabled, setWebcamEnabled] = useState(false);
+  const [liveSource, setLiveSource] = useState<LiveVideoSource>('drone-sim');
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
 
+  // Mandatory ML settings (matching Gambar 2 & 3)
+  const [weightsPath, setWeightsPath] = useState('backend/models/best.pt');
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0.25);
+  const [iouThreshold, setIouThreshold] = useState(0.45);
+  const [spreadWindowFrames, setSpreadWindowFrames] = useState(30);
+  const [windAlpha, setWindAlpha] = useState(0.7);
+
   const [isPatrolling, setIsPatrolling] = useState(true);
-  const [activeHotspots, setActiveHotspots] = useState(27);
+  const [expandingHotspots, setExpandingHotspots] = useState(27);
   const [totalEvents, setTotalEvents] = useState(347);
   const [riskLevel, setRiskLevel] = useState<RiskLevel>('EXTREME');
   const [fps, setFps] = useState(30);
@@ -52,17 +60,23 @@ export function App() {
   const viewportRef = useRef<DroneViewportHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  const webcamEnabled = feedMode === 'live' && liveSource === 'webcam-0' && isPatrolling;
+
+  const filteredDetections = useMemo(
+    () => detections.filter((d) => d.confidence >= confidenceThreshold),
+    [detections, confidenceThreshold]
+  );
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3800);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // Subscribe to telemetry stream (Mock Simulation Mode by default, or FastAPI WebSocket)
   useEffect(() => {
     if (!isPatrolling) return;
     const handle = subscribeTelemetryStream((snapshot) => {
-      setActiveHotspots(snapshot.activeHotspots);
+      setExpandingHotspots(snapshot.activeHotspots);
       setTotalEvents(snapshot.totalEvents);
       setRiskLevel(snapshot.riskLevel);
       setFps(snapshot.fps);
@@ -77,7 +91,6 @@ export function App() {
     return () => handle.disconnect();
   }, [isPatrolling]);
 
-  // Revoke object URL on unmount or media replace
   useEffect(() => {
     return () => {
       if (uploadedMedia?.url) URL.revokeObjectURL(uploadedMedia.url);
@@ -90,7 +103,6 @@ export function App() {
       const objectUrl = URL.createObjectURL(file);
       setUploadedMedia({ file, url: objectUrl, type: mediaType, name: file.name });
       setFeedMode('offline');
-      setWebcamEnabled(false);
 
       try {
         const result = await uploadMediaForDetection(file);
@@ -100,7 +112,11 @@ export function App() {
           {
             id: `upload-${Date.now()}`,
             timestamp: now,
-            severity: 'info',
+            timestampSec: 0,
+            frameId: 0,
+            trackId: 1,
+            className: 'Fire',
+            severity: 'fire',
             message: `LOADED ${file.name.toUpperCase()} (${mediaType.toUpperCase()})`,
             sector: 'OFFLINE',
           },
@@ -118,18 +134,7 @@ export function App() {
   const handleTogglePatrol = useCallback(() => {
     setIsPatrolling((prev) => {
       const next = !prev;
-      const now = new Date().toTimeString().slice(0, 8);
-      setLogs((current) => [
-        {
-          id: `patrol-${Date.now()}`,
-          timestamp: now,
-          severity: 'info',
-          message: next ? 'PATROL-04 ENGAGED // LIVE SCANNING' : 'PATROL-04 PAUSED BY OPERATOR',
-          sector: 'B4',
-        },
-        ...current,
-      ]);
-      showToast(next ? 'PATROL ACTIVE! TELEMETRY STREAMING' : 'PATROL PAUSED');
+      showToast(next ? 'LIVE STREAM STARTED' : 'LIVE STREAM STOPPED');
       return next;
     });
   }, [showToast]);
@@ -140,18 +145,16 @@ export function App() {
       if (!nalaConfig.useMock) {
         const blob = await fetchBackendTrackedVideo();
         triggerBrowserDownload(blob, `nala-tracked-video-${Date.now()}.mp4`);
-        showToast('TRACKED VIDEO DOWNLOADED FROM FASTAPI!');
+        showToast('TRACKED VIDEO DOWNLOADED!');
       } else if (viewportRef.current) {
         const format = await viewportRef.current.exportAnnotatedMedia();
         showToast(
-          format === 'webm'
-            ? 'TRACKED WEBM CLIP EXPORTED FROM CANVAS!'
-            : 'ANNOTATED PNG SNAPSHOT EXPORTED!'
+          format === 'webm' ? 'TRACKED WEBM CLIP EXPORTED!' : 'ANNOTATED PNG SNAPSHOT EXPORTED!'
         );
       }
     } catch (err) {
       console.error(err);
-      showToast('VIDEO EXPORT FAILED — PLEASE TRY AGAIN');
+      showToast('VIDEO EXPORT FAILED');
     } finally {
       setIsExportingVideo(false);
     }
@@ -160,7 +163,7 @@ export function App() {
   const handleDownloadLog = useCallback(async () => {
     try {
       await downloadTelemetryLogCsv(logs);
-      showToast(`EXPORTED ${logs.length} TELEMETRY EVENTS TO CSV!`);
+      showToast(`EXPORTED ${logs.length} LOG ROWS TO CSV!`);
     } catch (err) {
       console.error(err);
       showToast('LOG EXPORT FAILED');
@@ -169,7 +172,7 @@ export function App() {
 
   const handleWebcamError = useCallback(
     (reason: string) => {
-      setWebcamEnabled(false);
+      setLiveSource('drone-sim');
       showToast(reason.toUpperCase());
     },
     [showToast]
@@ -177,18 +180,20 @@ export function App() {
 
   return (
     <div className="h-screen overflow-hidden flex flex-col gap-2.5 p-2.5 max-w-[1600px] mx-auto">
-      {/* 1. Top Full-Width Comic Banner Header */}
+      {/* 1. Clean Pop-Art Header */}
       <HeaderBanner
         isPatrolling={isPatrolling}
         isMockMode={nalaConfig.useMock}
         onOpenBriefing={() => setBriefingOpen(true)}
       />
 
-      {/* 2. Cinema Wide Fixed-Viewport Dashboard (L2 — No Page Scroll) */}
-      <main className="grid grid-cols-1 lg:grid-cols-[250px_1fr_260px] gap-2.5 flex-1 min-h-0 overflow-hidden">
+      {/* 2. Cinema Wide Fixed-Viewport Dashboard (L2 — No Scroll) */}
+      <main className="grid grid-cols-1 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 min-h-0 overflow-hidden">
         <ControlPanel
           feedMode={feedMode}
           onFeedModeChange={setFeedMode}
+          liveSource={liveSource}
+          onLiveSourceChange={setLiveSource}
           uploadedMedia={uploadedMedia}
           onFileSelected={handleFileSelected}
           isPatrolling={isPatrolling}
@@ -196,8 +201,16 @@ export function App() {
           isExportingVideo={isExportingVideo}
           onDownloadVideo={handleDownloadVideo}
           onDownloadLog={handleDownloadLog}
-          webcamEnabled={webcamEnabled}
-          onToggleWebcam={() => setWebcamEnabled((prev) => !prev)}
+          weightsPath={weightsPath}
+          onWeightsPathChange={setWeightsPath}
+          confidenceThreshold={confidenceThreshold}
+          onConfidenceChange={setConfidenceThreshold}
+          iouThreshold={iouThreshold}
+          onIouChange={setIouThreshold}
+          spreadWindowFrames={spreadWindowFrames}
+          onSpreadWindowChange={setSpreadWindowFrames}
+          windAlpha={windAlpha}
+          onWindAlphaChange={setWindAlpha}
         />
 
         <DroneViewport
@@ -206,7 +219,7 @@ export function App() {
           uploadedMedia={uploadedMedia}
           webcamEnabled={webcamEnabled}
           onWebcamError={handleWebcamError}
-          detections={detections}
+          detections={isPatrolling || feedMode === 'offline' ? filteredDetections : []}
           riskLevel={riskLevel}
           fps={fps}
           resolution={resolution}
@@ -216,9 +229,13 @@ export function App() {
         />
 
         <TelemetryPanel
-          activeHotspots={activeHotspots}
+          feedMode={feedMode}
+          fps={fps}
+          activeDetections={filteredDetections.length}
+          expandingHotspots={expandingHotspots}
           totalEvents={totalEvents}
           wind={wind}
+          isStreaming={isPatrolling}
           logs={logs}
           onExportCsv={handleDownloadLog}
         />

@@ -91,11 +91,9 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       webcamEnabled,
       onWebcamError,
       detections,
-      riskLevel,
       fps,
       resolution,
       coordinates,
-      onCoordinatesChange,
       className = 'md:col-span-2 lg:col-span-6',
     },
     ref
@@ -106,24 +104,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
     const [webcamActive, setWebcamActive] = useState(false);
-
-    // Inline editable telemetry state
-    const [editingAlt, setEditingAlt] = useState(false);
-    const [altDraft, setAltDraft] = useState(String(coordinates.altitudeMeters));
-    const [editingCoords, setEditingCoords] = useState(false);
-    const [coordsDraft, setCoordsDraft] = useState(
-      `${coordinates.lat.toFixed(4)}, ${coordinates.lon.toFixed(4)}`
-    );
-
-    useEffect(() => {
-      if (!editingAlt) setAltDraft(String(coordinates.altitudeMeters));
-    }, [coordinates.altitudeMeters, editingAlt]);
-
-    useEffect(() => {
-      if (!editingCoords) {
-        setCoordsDraft(`${coordinates.lat.toFixed(4)}, ${coordinates.lon.toFixed(4)}`);
-      }
-    }, [coordinates.lat, coordinates.lon, editingCoords]);
 
     // Manage browser Webcam stream when enabled in Live Stream mode
     useEffect(() => {
@@ -285,52 +265,27 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       },
     }));
 
-    const hasSmoke = detections.some((d) => d.classType === 'smoke');
     const showingUploadedVideo = feedMode === 'offline' && uploadedMedia?.type === 'video';
-    const imageSrc =
-      feedMode === 'offline' && uploadedMedia?.type === 'image'
-        ? uploadedMedia.url
-        : '/assets/aerial-forest.jpg';
-
-    const commitAltitude = () => {
-      const parsed = parseInt(altDraft.replace(/[^0-9-]/g, ''), 10);
-      if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 5000) {
-        onCoordinatesChange({ ...coordinates, altitudeMeters: parsed });
-      }
-      setEditingAlt(false);
-    };
-
-    const commitCoordinates = () => {
-      const parts = coordsDraft.split(/[,\s|]+/).filter(Boolean);
-      if (parts.length >= 2) {
-        const lat = parseFloat(parts[0]);
-        const lon = parseFloat(parts[1]);
-        if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
-          onCoordinatesChange({ ...coordinates, lat, lon });
-        }
-      }
-      setEditingCoords(false);
-    };
+    const showingUploadedImage = feedMode === 'offline' && uploadedMedia?.type === 'image';
+    const imageSrc = showingUploadedImage ? uploadedMedia.url : '/assets/aerial-forest.jpg';
 
     return (
       <section className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col gap-2 min-h-0 h-full overflow-hidden`}>
-        {/* Top Viewport Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-sm">
-            <span className="bg-pop-red text-on-pop-red border-[3px] border-ink-black px-gutter-sm py-gutter-xs font-body text-label-sm uppercase font-bold">
-              {feedMode === 'offline' && uploadedMedia
-                ? `OFFLINE // ${uploadedMedia.name.slice(0, 22).toUpperCase()}`
-                : webcamActive
-                  ? 'CAM-04 // LIVE WEBCAM'
-                  : 'CAM-04 // THERMAL OPTICAL'}
-            </span>
-          </div>
-          <span className="bg-bg-paper text-ink-black border-[3px] border-ink-black px-gutter-sm py-gutter-xs font-mono text-mono-sm tabular-nums">
-            FPS: {fps} | {resolution}
+        {/* Clean Top Viewport Bar */}
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <span className="bg-pop-red text-on-pop-red border-[3px] border-ink-black px-2.5 py-0.5 font-body text-[11px] uppercase font-bold">
+            {feedMode === 'offline' && uploadedMedia
+              ? `OFFLINE // ${uploadedMedia.name.slice(0, 28).toUpperCase()}`
+              : webcamActive
+                ? 'LIVE STREAM // WEBCAM (0)'
+                : 'LIVE STREAM // DRONE FEED'}
+          </span>
+          <span className="bg-bg-paper text-ink-black border-[3px] border-ink-black px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums">
+            {resolution} | {fps} FPS
           </span>
         </div>
 
-        {/* Aerial Drone Footage Frame with Comic Tactical Overlays */}
+        {/* Clean Video/Image Frame with Canvas 2D Bounding Box Overlay Only */}
         <div
           ref={containerRef}
           className="relative w-full min-h-0 flex-1 border-[3px] border-ink-black overflow-hidden bg-ink-black"
@@ -359,7 +314,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             <img
               ref={imgRef}
               src={imageSrc}
-              alt="Aerial drone surveillance view of forest canopy showing wildfire hotspot and rising smoke plume"
+              alt="Aerial drone surveillance view showing wildfire and smoke detections"
               className="w-full h-full object-cover block select-none"
             />
           )}
@@ -370,132 +325,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             aria-label="Wildfire and smoke bounding box overlay"
             className="pointer-events-none absolute inset-0 w-full h-full z-10"
           />
-
-          {/* Tactical Corner Brackets */}
-          <div className="pointer-events-none absolute inset-3 z-10">
-            <div className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-pop-yellow" />
-            <div className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-pop-yellow" />
-            <div className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-pop-yellow" />
-            <div className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-pop-yellow" />
-          </div>
-
-          {/* Center Crosshair HUD */}
-          <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center z-10"
-            aria-hidden="true"
-          >
-            <svg width="68" height="68" viewBox="0 0 68 68" fill="none">
-              <circle
-                cx="34"
-                cy="34"
-                r="20"
-                stroke="#FACC15"
-                strokeWidth="2.5"
-                strokeDasharray="6 4"
-              />
-              <line x1="34" y1="4" x2="34" y2="18" stroke="#FACC15" strokeWidth="2.5" />
-              <line x1="34" y1="50" x2="34" y2="64" stroke="#FACC15" strokeWidth="2.5" />
-              <line x1="4" y1="34" x2="18" y2="34" stroke="#FACC15" strokeWidth="2.5" />
-              <line x1="50" y1="34" x2="64" y2="34" stroke="#FACC15" strokeWidth="2.5" />
-              <circle cx="34" cy="34" r="3" fill="#D93829" stroke="#111111" strokeWidth="1.5" />
-            </svg>
-          </div>
-
-          {/* Dynamic Comic Speech Bubble: SMOKE DETECTED! (Top-Left) */}
-          {hasSmoke && (
-            <div className="speech-bubble absolute top-4 left-4 bg-bg-card text-ink-black px-gutter-md py-gutter-xs z-20">
-              <span className="font-headline text-headline-md uppercase tracking-wide">
-                SMOKE DETECTED!
-              </span>
-            </div>
-          )}
-
-          {/* Inline-Editable HUD Telemetry Tag: ALTITUDE (Top-Right) */}
-          <div className="absolute top-4 right-4 bg-bg-paper text-ink-black border-[3px] border-ink-black comic-badge px-gutter-sm py-gutter-xs z-20">
-            {editingAlt ? (
-              <div className="flex items-center gap-1 font-mono text-mono-sm uppercase">
-                <span>ALTITUDE:</span>
-                <input
-                  type="text"
-                  autoFocus
-                  value={altDraft}
-                  onChange={(e) => setAltDraft(e.target.value)}
-                  onBlur={commitAltitude}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitAltitude();
-                    if (e.key === 'Escape') setEditingAlt(false);
-                  }}
-                  aria-label="Edit altitude in meters"
-                  className="w-14 bg-bg-card border-2 border-ink-black px-1 font-mono text-mono-sm outline-none"
-                />
-                <span>m</span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingAlt(true)}
-                title="Click to edit altitude"
-                className="font-mono text-mono-sm uppercase cursor-text flex items-center gap-1"
-              >
-                <span>ALTITUDE: {coordinates.altitudeMeters}m</span>
-                <span className="material-symbols-outlined text-[13px] opacity-60" aria-hidden="true">
-                  edit
-                </span>
-              </button>
-            )}
-          </div>
-
-          {/* Inline-Editable HUD Telemetry Tag: LAT / LON (Bottom-Left) */}
-          <div className="absolute bottom-16 left-3 md:bottom-4 md:left-4 bg-bg-paper text-ink-black border-[3px] border-ink-black comic-badge px-gutter-sm py-gutter-xs z-20">
-            {editingCoords ? (
-              <input
-                type="text"
-                autoFocus
-                value={coordsDraft}
-                onChange={(e) => setCoordsDraft(e.target.value)}
-                onBlur={commitCoordinates}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitCoordinates();
-                  if (e.key === 'Escape') setEditingCoords(false);
-                }}
-                aria-label="Edit GPS latitude and longitude"
-                className="w-48 bg-bg-card border-2 border-ink-black px-1 font-mono text-mono-sm outline-none tabular-nums"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingCoords(true)}
-                title="Click to edit coordinates (lat, lon)"
-                className="font-mono text-mono-sm uppercase tabular-nums cursor-text flex items-center gap-1"
-              >
-                <span>
-                  LAT: {coordinates.lat.toFixed(4)} | LON: {coordinates.lon.toFixed(4)}
-                </span>
-                <span className="material-symbols-outlined text-[13px] opacity-60" aria-hidden="true">
-                  edit
-                </span>
-              </button>
-            )}
-          </div>
-
-          {/* Dynamic Jagged Red Starburst Badge: ALERT! EXTREME RISK! (Bottom-Right) */}
-          <div className="absolute bottom-3 right-3 z-20 flex items-center justify-center">
-            <div
-              className={`relative border-[3px] border-ink-black comic-badge px-gutter-md py-gutter-sm -rotate-2 ${
-                riskLevel === 'EXTREME'
-                  ? 'bg-pop-red text-on-pop-red'
-                  : 'bg-pop-yellow text-on-pop-yellow'
-              }`}
-            >
-              <span
-                className={`font-headline text-headline-md uppercase tracking-wider ${
-                  riskLevel === 'EXTREME' ? 'comic-text-outline' : ''
-                }`}
-              >
-                ALERT! {riskLevel} RISK!
-              </span>
-            </div>
-          </div>
         </div>
       </section>
     );

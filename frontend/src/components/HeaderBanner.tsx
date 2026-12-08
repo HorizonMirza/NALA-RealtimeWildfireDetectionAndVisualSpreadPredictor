@@ -10,51 +10,29 @@ export function HeaderBanner({
   onOpenBriefing,
 }: HeaderBannerProps) {
   return (
-    <header className="shrink-0 halftone-red comic-panel px-gutter-md py-2 md:px-gutter-lg flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
-      {/* Left Badges */}
-      <div className="flex flex-wrap items-center justify-center lg:justify-start gap-gutter-sm">
-        <span
-          role="status"
-          className="comic-badge inline-flex items-center gap-gutter-xs bg-pop-yellow text-on-pop-yellow px-gutter-md py-gutter-xs rounded-full font-body text-label-sm uppercase font-bold"
-        >
-          <span
-            className={`inline-block w-2.5 h-2.5 rounded-full border-2 border-ink-black ${
-              isPatrolling ? 'bg-pop-red animate-pulse' : 'bg-ink-black'
-            }`}
-            aria-hidden="true"
-          />
-          <span>{isPatrolling ? 'STATUS: ACTIVE!' : 'STATUS: STANDBY'}</span>
+    <header className="shrink-0 halftone-red comic-panel px-gutter-md py-2 md:px-gutter-lg flex items-center justify-between gap-2">
+      {/* Left: Briefing Button */}
+      <button
+        id="open-briefing-btn"
+        type="button"
+        onClick={onOpenBriefing}
+        className="comic-badge comic-btn-press inline-flex items-center gap-1.5 bg-pop-yellow text-on-pop-yellow px-3 py-1 rounded-sm font-body text-label-sm uppercase font-bold cursor-pointer hover:-translate-y-0.5"
+      >
+        <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
+          home
         </span>
+        <span>COVER</span>
+      </button>
 
-        <span
-          role="status"
-          className="comic-badge inline-flex items-center gap-gutter-xs bg-bg-card text-ink-black px-gutter-md py-gutter-xs rounded-full font-body text-label-sm uppercase font-bold"
-        >
-          <span>OP: MIRZA</span>
-        </span>
-
-        <button
-          id="open-briefing-btn"
-          type="button"
-          onClick={onOpenBriefing}
-          className="comic-badge comic-btn-press inline-flex items-center gap-gutter-xs bg-pop-blue text-on-pop-blue px-gutter-md py-gutter-xs rounded-full font-body text-label-sm uppercase font-bold cursor-pointer hover:-translate-y-0.5"
-        >
-          <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
-            menu_book
-          </span>
-          <span>BRIEFING</span>
-        </button>
-      </div>
-
-      {/* Center: Illustrated Drone Icon + 3D Extruded Comic Title "NALA" */}
-      <div className="flex items-center gap-gutter-md">
+      {/* Center: Brand Title */}
+      <div className="flex items-center gap-2.5">
         <div
-          className="bg-pop-yellow border-[3px] border-ink-black p-gutter-xs rounded-sm comic-badge shrink-0"
+          className="bg-pop-yellow border-[3px] border-ink-black p-1 rounded-sm comic-badge shrink-0"
           aria-hidden="true"
         >
           <svg
-            width="36"
-            height="36"
+            width="32"
+            height="32"
             viewBox="0 0 64 64"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
@@ -71,36 +49,31 @@ export function HeaderBanner({
             <circle cx="32" cy="32" r="4.5" fill="#FACC15" stroke="#111111" strokeWidth="2.5" />
           </svg>
         </div>
-        <div className="text-center lg:text-left">
+        <div className="text-left">
           <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pop-yellow nala-title-3d leading-none tracking-wider">
             NALA
           </h1>
-          <p className="font-body text-label-sm text-on-pop-red uppercase font-bold tracking-wider comic-text-outline">
-            EARLY WILDFIRE &amp; SMOKE DETECTION SYSTEM
+          <p className="font-body text-[11px] text-on-pop-red uppercase font-bold tracking-wider comic-text-outline leading-tight">
+            REALTIME WILDFIRE DETECTION &amp; VISUAL SPREAD PREDICTOR
           </p>
         </div>
       </div>
 
-      {/* Right Badges */}
-      <div className="flex flex-wrap items-center justify-center lg:justify-end gap-gutter-sm">
+      {/* Right: Single Clean Status Pill */}
+      <span
+        role="status"
+        className="comic-badge inline-flex items-center gap-1.5 bg-bg-card text-ink-black px-3 py-1 rounded-sm font-mono text-[11px] uppercase font-bold"
+      >
         <span
-          role="status"
-          className="comic-badge inline-flex items-center gap-gutter-xs bg-bg-card text-ink-black px-gutter-md py-gutter-xs rounded-sm font-mono text-mono-sm uppercase"
-        >
-          <span>DRONE PATROL 04</span>
+          className={`inline-block w-2.5 h-2.5 rounded-full border-2 border-ink-black ${
+            isPatrolling ? 'bg-pop-red animate-pulse' : 'bg-ink-black'
+          }`}
+          aria-hidden="true"
+        />
+        <span>
+          {isPatrolling ? (isMockMode ? 'LIVE (SIM)' : 'LIVE') : 'STANDBY'}
         </span>
-
-        <span
-          role="status"
-          className="comic-badge inline-flex items-center gap-gutter-xs bg-pop-yellow text-on-pop-yellow px-gutter-md py-gutter-xs rounded-sm font-mono text-mono-sm uppercase"
-        >
-          <span
-            className="inline-block w-2.5 h-2.5 rounded-full bg-pop-red border-2 border-ink-black animate-pulse"
-            aria-hidden="true"
-          />
-          <span>{isMockMode ? 'LIVE TELEMETRY (SIM)' : 'LIVE TELEMETRY'}</span>
-        </span>
-      </div>
+      </span>
     </header>
   );
 }

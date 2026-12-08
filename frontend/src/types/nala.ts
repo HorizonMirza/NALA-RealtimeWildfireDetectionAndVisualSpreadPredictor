@@ -29,6 +29,10 @@ export interface WindVector {
 export interface TelemetryLogEvent {
   id: string;
   timestamp: string;
+  timestampSec?: number;
+  frameId?: number;
+  trackId?: number;
+  className?: string;
   severity: 'fire' | 'smoke' | 'info';
   message: string;
   confidence?: number;
@@ -64,11 +68,19 @@ export interface ModelArchitectureSlotProps {
   selectedModel?: string;
   availableModels?: string[];
   onSelectModel?: (modelId: string) => void;
+  weightsPath?: string;
+  onWeightsPathChange?: (path: string) => void;
 }
 
 export interface DetectionParametersSlotProps {
   confidenceThreshold?: number;
   iouThreshold?: number;
+  spreadWindowFrames?: number;
+  windAlpha?: number;
   onConfidenceChange?: (value: number) => void;
   onIouChange?: (value: number) => void;
+  onSpreadWindowChange?: (value: number) => void;
+  onWindAlphaChange?: (value: number) => void;
 }
+
+export type LiveVideoSource = 'webcam-0' | 'drone-sim' | 'rtsp-stream';

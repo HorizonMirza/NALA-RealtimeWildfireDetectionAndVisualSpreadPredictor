@@ -46,7 +46,6 @@ export function App() {
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
 
   // Mandatory ML settings
-  const [weightsPath, setWeightsPath] = useState('backend/models/best.pt');
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.25);
   const [iouThreshold, setIouThreshold] = useState(0.45);
   const [spreadWindowFrames, setSpreadWindowFrames] = useState(30);
@@ -293,8 +292,6 @@ export function App() {
           isExportingVideo={isExportingVideo}
           onDownloadVideo={handleDownloadVideo}
           onDownloadLog={handleDownloadLog}
-          weightsPath={weightsPath}
-          onWeightsPathChange={setWeightsPath}
           confidenceThreshold={confidenceThreshold}
           onConfidenceChange={setConfidenceThreshold}
           iouThreshold={iouThreshold}

@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FeedMode, UploadedMedia } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
-import { ModelArchitectureSlot } from './slots/ModelArchitectureSlot';
 import { DetectionParametersSlot } from './slots/DetectionParametersSlot';
 
 interface ControlPanelProps {
@@ -15,8 +14,6 @@ interface ControlPanelProps {
   isExportingVideo: boolean;
   onDownloadVideo: () => void;
   onDownloadLog: () => void;
-  weightsPath: string;
-  onWeightsPathChange: (path: string) => void;
   confidenceThreshold: number;
   onConfidenceChange: (v: number) => void;
   iouThreshold: number;
@@ -39,8 +36,6 @@ export function ControlPanel({
   isExportingVideo,
   onDownloadVideo,
   onDownloadLog,
-  weightsPath,
-  onWeightsPathChange,
   confidenceThreshold,
   onConfidenceChange,
   iouThreshold,
@@ -138,13 +133,6 @@ export function ControlPanel({
             </label>
           </section>
         )}
-
-        {/* Model Weights Path */}
-        <ModelArchitectureSlot
-          t={t}
-          weightsPath={weightsPath}
-          onWeightsPathChange={onWeightsPathChange}
-        />
 
         {/* 4 Mandatory Sliders */}
         <DetectionParametersSlot

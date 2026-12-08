@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import csv
 import io
@@ -379,18 +380,33 @@ async def export_telemetry_log():
     )
 
 
+def _box_iou(a: tuple, b: tuple) -> float:
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(1.0, (ax2 - ax1) * (ay2 - ay1))
+    area_b = max(1.0, (bx2 - bx1) * (by2 - by1))
+    return inter / (area_a + area_b - inter)
+
+
 @app.websocket("/ws/frame")
 async def live_frame_inference(websocket: WebSocket):
     """
-    Receives base64 JPEG webcam frames + slider parameters from the browser,
-    runs real YOLO26s tracking + Farneback Optical Flow wind estimation,
+    Receives base64 JPEG frames (webcam or uploaded video) + slider parameters from the browser,
+    runs non-blocking YOLO26s detection + isolated per-session IoU tracking + Farneback Optical Flow,
     and returns normalized bounding boxes + telemetry JSON.
     """
     await websocket.accept()
-    model = get_model()
+    model = await asyncio.to_thread(get_model)
 
     fire_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=30))
     wind_history: deque = deque(maxlen=15)
+    prev_tracks: Dict[int, tuple] = {}
+    next_track_id = 1
     prev_gray = None
     frame_idx = 0
     total_events = 0
@@ -420,12 +436,12 @@ async def live_frame_inference(websocket: WebSocket):
             h, w = frame.shape[:2]
             curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-            results = model.track(
+            results = await asyncio.to_thread(
+                model.predict,
                 source=frame,
-                tracker="botsort.yaml",
                 conf=conf,
                 iou=iou,
-                persist=True,
+                imgsz=640,
                 verbose=False,
             )
 
@@ -433,6 +449,8 @@ async def live_frame_inference(websocket: WebSocket):
             detections_payload: List[Dict[str, Any]] = []
             expanding_count = 0
             new_log_event = None
+            curr_tracks: Dict[int, tuple] = {}
+            used_prev_ids = set()
 
             if results and results[0].boxes is not None and len(results[0].boxes) > 0:
                 boxes = results[0].boxes
@@ -440,21 +458,34 @@ async def live_frame_inference(websocket: WebSocket):
                 xywh_list = boxes.xywh.cpu().numpy()
                 confs = boxes.conf.cpu().numpy()
                 clss = boxes.cls.int().cpu().tolist()
-                ids = (
-                    boxes.id.int().cpu().tolist()
-                    if boxes.id is not None
-                    else list(range(1, len(clss) + 1))
-                )
 
-                for xyxy, xywh, score, cls_id, track_id in zip(
-                    xyxy_list, xywh_list, confs, clss, ids
-                ):
+                for xyxy, xywh, score, cls_id in zip(xyxy_list, xywh_list, confs, clss):
                     x1, y1, x2, y2 = map(int, xyxy)
                     xc, yc, bw, bh = xywh
                     cls_type = normalize_class(str(model.names[cls_id]))
                     label = "FIRE" if cls_type == "fire" else "SMOKE"
                     if cls_type == "smoke":
                         smoke_boxes.append((x1, y1, x2, y2))
+
+                    # Match to previous frame track via IoU (isolated per WebSocket session)
+                    box_tuple = (float(x1), float(y1), float(x2), float(y2))
+                    best_tid = None
+                    best_iou = 0.20
+                    for prev_tid, prev_box in prev_tracks.items():
+                        if prev_tid in used_prev_ids:
+                            continue
+                        ov = _box_iou(box_tuple, prev_box)
+                        if ov > best_iou:
+                            best_iou = ov
+                            best_tid = prev_tid
+
+                    if best_tid is not None:
+                        track_id = best_tid
+                        used_prev_ids.add(best_tid)
+                    else:
+                        track_id = next_track_id
+                        next_track_id += 1
+                    curr_tracks[track_id] = box_tuple
 
                     tag = None
                     if cls_type == "fire":
@@ -464,12 +495,14 @@ async def live_frame_inference(websocket: WebSocket):
                             hist = fire_history[track_id]
                         area = float(bw * bh)
                         hist.append((float(xc), float(yc), area))
-                        if len(hist) >= min(window_frames, 8):
+                        if len(hist) >= min(window_frames, 4):
                             _x0, _y0, a0 = hist[0]
                             growth = ((area - a0) / max(a0, 1.0)) * 100.0
-                            if growth > 10.0:
+                            if growth > 5.0:
                                 expanding_count += 1
                                 tag = "EXPANDING"
+                        else:
+                            tag = "HOTSPOT!"
 
                     detections_payload.append(
                         {
@@ -499,6 +532,8 @@ async def live_frame_inference(websocket: WebSocket):
                         "message": f"{label} #{track_id:02d} [{int(float(score) * 100)}%]",
                         "confidence": round(float(score), 3),
                     }
+
+            prev_tracks = curr_tracks
 
             # Farneback Optical Flow Wind Estimation
             wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)

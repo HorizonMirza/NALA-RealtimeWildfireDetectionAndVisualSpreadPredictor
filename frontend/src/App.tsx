@@ -133,9 +133,8 @@ export function App() {
     playUiSfx();
   }, []);
 
-  // Music toggle: plays SFX + starts/pauses TikTok BGM DIRECTLY inside user click gesture (no toast!)
+  // Music toggle: starts/pauses TikTok BGM directly without click SFX or toast
   const handleToggleMusic = useCallback(() => {
-    triggerSfx();
     const audio = bgmAudioRef.current;
     const next = !musicEnabled;
     setMusicEnabled(next);
@@ -151,7 +150,7 @@ export function App() {
         audio.pause();
       }
     }
-  }, [musicEnabled, triggerSfx]);
+  }, [musicEnabled]);
 
   // Dark/Light toggle: Locked DM1 (Smooth Color Morph) + SFX
   const handleToggleDarkMode = useCallback(() => {
@@ -175,6 +174,11 @@ export function App() {
 
   const handleOpenBriefing = useCallback(() => {
     triggerSfx();
+    if (bgmAudioRef.current) {
+      bgmAudioRef.current.pause();
+      bgmAudioRef.current.currentTime = 0;
+    }
+    setMusicEnabled(false);
     setBriefingOpen(true);
   }, [triggerSfx]);
 

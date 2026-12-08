@@ -65,7 +65,7 @@ export function HeaderBanner({
         </p>
       </div>
 
-      {/* Right: 3 Matching Square Buttons — Music | Dark/Light | Single ID/EN */}
+      {/* Right: 3 Matching Square Buttons — Fixed Light Colors (Unaffected by Dark Mode) */}
       <div className="flex items-center justify-end gap-2">
         {/* 1. Music Speaker / Muted Speaker Toggle (Default Muted) */}
         <button
@@ -76,16 +76,16 @@ export function HeaderBanner({
           aria-label={musicEnabled ? t.musicOn : t.musicOff}
           className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-colors duration-snap ${
             musicEnabled
-              ? 'bg-pop-yellow text-on-pop-yellow'
-              : 'bg-bg-card text-ink-black'
+              ? 'bg-[#FACC15] text-[#111111]'
+              : 'bg-[#FFFFFF] text-[#111111]'
           }`}
         >
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+          <span className="material-symbols-outlined text-title-md text-[#111111]" aria-hidden="true">
             {musicEnabled ? 'volume_up' : 'volume_off'}
           </span>
         </button>
 
-        {/* 2. Dark Mode (Moon) / Light Mode (Sun) Toggle */}
+        {/* 2. Dark Mode (Moon) / Light Mode (Sun) Toggle (Yellow <-> White) */}
         <button
           id="toggle-theme-btn"
           type="button"
@@ -94,11 +94,11 @@ export function HeaderBanner({
           aria-label={darkMode ? t.switchToLight : t.switchToDark}
           className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer transition-colors duration-snap ${
             darkMode
-              ? 'bg-ink-black text-pop-yellow'
-              : 'bg-pop-yellow text-on-pop-yellow'
+              ? 'bg-[#FFFFFF] text-[#111111]'
+              : 'bg-[#FACC15] text-[#111111]'
           }`}
         >
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+          <span className="material-symbols-outlined text-title-md text-[#111111]" aria-hidden="true">
             {darkMode ? 'light_mode' : 'dark_mode'}
           </span>
         </button>
@@ -112,8 +112,8 @@ export function HeaderBanner({
           aria-label="Switch Language"
           className={`comic-badge comic-btn-press w-9 h-9 flex items-center justify-center cursor-pointer font-mono text-[12px] font-bold uppercase transition-colors duration-snap ${
             lang === 'id'
-              ? 'bg-pop-yellow text-on-pop-yellow'
-              : 'bg-bg-card text-ink-black'
+              ? 'bg-[#FACC15] text-[#111111]'
+              : 'bg-[#FFFFFF] text-[#111111]'
           }`}
         >
           {lang.toUpperCase()}

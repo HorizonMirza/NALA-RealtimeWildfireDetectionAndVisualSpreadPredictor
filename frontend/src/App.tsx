@@ -153,14 +153,18 @@ export function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
+  const isOfflineVideoActive = feedMode === 'offline' && uploadedMedia?.type === 'video';
+  const shouldStreamLiveFrames = isPatrolling || isOfflineVideoActive;
+
   useEffect(() => {
-    if (!isPatrolling) {
+    if (!shouldStreamLiveFrames) {
       liveSocketRef.current?.disconnect();
       liveSocketRef.current = null;
       return;
     }
 
     if (nalaConfig.useMock) {
+      if (!isPatrolling) return;
       const handle = subscribeTelemetryStream((snapshot) => {
         setExpandingHotspots(snapshot.activeHotspots);
         setTotalEvents(snapshot.totalEvents);
@@ -177,6 +181,7 @@ export function App() {
     }
 
     // Live FastAPI YOLO26s + Optical Flow WebSocket (/ws/frame)
+    // Powers BOTH Live Webcam Stream AND real-time synced Offline Video Playback!
     const socket = openLiveFrameInferenceSocket((snapshot) => {
       setExpandingHotspots(snapshot.activeHotspots);
       setTotalEvents(snapshot.totalEvents);
@@ -195,7 +200,7 @@ export function App() {
       socket.disconnect();
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
-  }, [isPatrolling]);
+  }, [shouldStreamLiveFrames, isPatrolling, uploadedMedia?.url]);
 
   const handleWebcamFrame = useCallback(
     (frameBase64: string) => {
@@ -276,6 +281,18 @@ export function App() {
       const objectUrl = URL.createObjectURL(file);
       setUploadedMedia({ file, url: objectUrl, type: mediaType, name: file.name });
       setFeedMode('offline');
+      setDetections([]);
+
+      // For uploaded video in real backend mode, stream frames live via /ws/frame
+      // so bounding boxes, spread vectors, wind speed, and logs sync in real time with video playback!
+      if (mediaType === 'video' && !nalaConfig.useMock) {
+        setLogs([]);
+        setExpandingHotspots(0);
+        setTotalEvents(0);
+        setHasTrackedVideo(false);
+        showToast(`LIVE YOLO26s TRACKING: ${file.name.toUpperCase()}`);
+        return;
+      }
 
       try {
         const result = await uploadMediaForDetection(file, {

@@ -248,25 +248,58 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       }
     }, [webcamStream, webcamActive]);
 
-    // Capture webcam frames at ~10 FPS for live FastAPI YOLO26s WebSocket inference
+    const showingUploadedVideo = feedMode === 'offline' && uploadedMedia?.type === 'video';
+    const showingUploadedImage = feedMode === 'offline' && uploadedMedia?.type === 'image';
+    const hasOfflineMedia = showingUploadedVideo || showingUploadedImage;
+
+    // Capture frames from active webcam OR playing uploaded video for live FastAPI YOLO26s WebSocket inference
     useEffect(() => {
-      if (!webcamActive || !onWebcamFrame) return;
+      const activeSource = webcamActive ? 'webcam' : showingUploadedVideo ? 'video' : null;
+      if (!activeSource || !onWebcamFrame) return;
+
       const captureCanvas = document.createElement('canvas');
-      captureCanvas.width = 640;
-      captureCanvas.height = 360;
       const ctx = captureCanvas.getContext('2d');
       if (!ctx) return;
 
-      const intervalId = window.setInterval(() => {
-        const videoEl = webcamVideoRef.current;
-        if (!videoEl || videoEl.readyState < 2) return;
-        ctx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+      const sendCurrentFrame = () => {
+        const videoEl = activeSource === 'webcam' ? webcamVideoRef.current : videoRef.current;
+        if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+          return;
+        }
+        const targetW = 640;
+        const targetH = Math.max(180, Math.round((videoEl.videoHeight / videoEl.videoWidth) * targetW));
+        if (captureCanvas.width !== targetW || captureCanvas.height !== targetH) {
+          captureCanvas.width = targetW;
+          captureCanvas.height = targetH;
+        }
+        ctx.drawImage(videoEl, 0, 0, targetW, targetH);
         const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.72);
         onWebcamFrame(dataUrl);
-      }, 100);
+      };
 
-      return () => window.clearInterval(intervalId);
-    }, [webcamActive, onWebcamFrame]);
+      const intervalId = window.setInterval(() => {
+        const videoEl = activeSource === 'webcam' ? webcamVideoRef.current : videoRef.current;
+        if (!videoEl) return;
+        if (activeSource === 'video' && (videoEl.paused || videoEl.ended)) return;
+        sendCurrentFrame();
+      }, 120);
+
+      const videoEl = activeSource === 'video' ? videoRef.current : null;
+      if (videoEl) {
+        videoEl.addEventListener('loadeddata', sendCurrentFrame);
+        videoEl.addEventListener('seeked', sendCurrentFrame);
+        videoEl.addEventListener('play', sendCurrentFrame);
+      }
+
+      return () => {
+        window.clearInterval(intervalId);
+        if (videoEl) {
+          videoEl.removeEventListener('loadeddata', sendCurrentFrame);
+          videoEl.removeEventListener('seeked', sendCurrentFrame);
+          videoEl.removeEventListener('play', sendCurrentFrame);
+        }
+      };
+    }, [webcamActive, showingUploadedVideo, uploadedMedia?.url, onWebcamFrame]);
 
     useEffect(() => {
       const container = containerRef.current;
@@ -381,10 +414,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         return 'png';
       },
     }));
-
-    const showingUploadedVideo = feedMode === 'offline' && uploadedMedia?.type === 'video';
-    const showingUploadedImage = feedMode === 'offline' && uploadedMedia?.type === 'image';
-    const hasOfflineMedia = showingUploadedVideo || showingUploadedImage;
 
     return (
       <section className={`${className} comic-panel bg-bg-card p-2 sm:p-2.5 flex flex-col lg:min-h-0 lg:h-full overflow-hidden`}>

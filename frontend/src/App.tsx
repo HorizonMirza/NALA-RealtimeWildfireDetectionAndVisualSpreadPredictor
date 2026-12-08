@@ -216,6 +216,9 @@ export function App() {
   const handleTogglePatrol = useCallback(() => {
     setIsPatrolling((prev) => {
       const next = !prev;
+      if (next) {
+        setFeedMode('live');
+      }
       showToast(next ? 'LIVE STREAM STARTED' : 'LIVE STREAM STOPPED');
       return next;
     });
@@ -283,8 +286,6 @@ export function App() {
       >
         <ControlPanel
           t={t}
-          feedMode={feedMode}
-          onFeedModeChange={setFeedMode}
           uploadedMedia={uploadedMedia}
           onFileSelected={handleFileSelected}
           isPatrolling={isPatrolling}

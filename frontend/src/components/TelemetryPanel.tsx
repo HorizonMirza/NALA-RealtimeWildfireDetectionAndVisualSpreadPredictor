@@ -81,8 +81,10 @@ export function TelemetryPanel({
       ) : (
         <div className="flex flex-col gap-2 shrink-0">
           <div className="grid grid-cols-2 gap-2">
-            <article className="comic-panel bg-pop-blue text-on-pop-blue px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase font-bold">{t.totalLoggedEvents}</p>
+            <article className="comic-panel bg-pop-blue text-on-pop-blue px-2 py-2">
+              <p className="font-mono text-[9.5px] uppercase font-bold whitespace-nowrap tracking-tight">
+                {t.totalLoggedEvents}
+              </p>
               <p
                 id="total-events-count"
                 className="font-display text-display-lg-mobile leading-none tabular-nums comic-text-outline mt-0.5"
@@ -91,8 +93,10 @@ export function TelemetryPanel({
               </p>
             </article>
 
-            <article className="comic-panel bg-pop-yellow text-on-pop-yellow px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase font-bold">{t.expandingHotspots}</p>
+            <article className="comic-panel bg-pop-yellow text-on-pop-yellow px-2 py-2">
+              <p className="font-mono text-[9.5px] uppercase font-bold whitespace-nowrap tracking-tight">
+                {t.expandingHotspots}
+              </p>
               <p
                 id="hotspot-count"
                 className="font-display text-display-lg-mobile leading-none tabular-nums mt-0.5"

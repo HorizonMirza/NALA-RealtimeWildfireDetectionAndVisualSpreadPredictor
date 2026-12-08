@@ -1,4 +1,9 @@
 import type { ModelArchitectureSlotProps } from '../../types/nala';
+import type { TranslationStrings } from '../../i18n/translations';
+
+interface Props extends ModelArchitectureSlotProps {
+  t?: TranslationStrings;
+}
 
 /**
  * Modular slot for ML Model Weights Path / Architecture selection.
@@ -6,7 +11,8 @@ import type { ModelArchitectureSlotProps } from '../../types/nala';
 export function ModelArchitectureSlot({
   weightsPath = 'backend/models/best.pt',
   onWeightsPathChange,
-}: ModelArchitectureSlotProps) {
+  t,
+}: Props) {
   return (
     <section
       aria-label="Model Weights Path"
@@ -16,7 +22,7 @@ export function ModelArchitectureSlot({
         htmlFor="model-weights-path"
         className="font-headline text-title-md uppercase tracking-wide leading-none"
       >
-        MODEL WEIGHTS PATH
+        {t?.modelWeightsPath ?? 'MODEL WEIGHTS PATH'}
       </label>
       <input
         id="model-weights-path"

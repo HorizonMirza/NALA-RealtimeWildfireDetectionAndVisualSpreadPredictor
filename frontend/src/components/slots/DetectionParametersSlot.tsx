@@ -1,4 +1,9 @@
 import type { DetectionParametersSlotProps } from '../../types/nala';
+import type { TranslationStrings } from '../../i18n/translations';
+
+interface Props extends DetectionParametersSlotProps {
+  t?: TranslationStrings;
+}
 
 /**
  * Modular slot for the 4 mandatory detection & spread prediction parameters:
@@ -13,22 +18,23 @@ export function DetectionParametersSlot({
   onIouChange,
   onSpreadWindowChange,
   onWindAlphaChange,
-}: DetectionParametersSlotProps) {
+  t,
+}: Props) {
   return (
     <section
       aria-label="Detection Parameters"
       className="border-[3px] border-ink-black bg-bg-paper p-2 rounded-sm flex flex-col gap-2"
     >
       <h3 className="font-headline text-title-md uppercase tracking-wide leading-none">
-        SETTINGS
+        {t?.settings ?? 'SETTINGS'}
       </h3>
 
       <div className="flex flex-col gap-2 bg-bg-card border-2 border-ink-black p-2">
         {/* 1. Confidence Threshold */}
         <label className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
-            <span>Confidence</span>
-            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span>{t?.confidence ?? 'Confidence'}</span>
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
               {confidenceThreshold.toFixed(2)}
             </span>
           </div>
@@ -46,8 +52,8 @@ export function DetectionParametersSlot({
         {/* 2. IoU Threshold */}
         <label className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
-            <span>IoU Threshold</span>
-            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span>{t?.iouThreshold ?? 'IoU Threshold'}</span>
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
               {iouThreshold.toFixed(2)}
             </span>
           </div>
@@ -65,8 +71,8 @@ export function DetectionParametersSlot({
         {/* 3. Spread Window (Frames) */}
         <label className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
-            <span>Spread Window</span>
-            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span>{t?.spreadWindow ?? 'Spread Window'}</span>
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
               {spreadWindowFrames}f
             </span>
           </div>
@@ -84,8 +90,8 @@ export function DetectionParametersSlot({
         {/* 4. Fire vs. Smoke Wind Weight (Alpha) */}
         <label className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
-            <span>Wind Weight (α)</span>
-            <span className="bg-pop-yellow border border-ink-black px-1 tabular-nums">
+            <span>{t?.windWeight ?? 'Wind Weight (α)'}</span>
+            <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1 tabular-nums">
               {windAlpha.toFixed(2)}
             </span>
           </div>

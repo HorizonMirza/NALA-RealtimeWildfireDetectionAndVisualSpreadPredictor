@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import type { FeedMode, LiveVideoSource, UploadedMedia } from '../types/nala';
+import type { TranslationStrings } from '../i18n/translations';
 import { ModelArchitectureSlot } from './slots/ModelArchitectureSlot';
 import { DetectionParametersSlot } from './slots/DetectionParametersSlot';
 
 interface ControlPanelProps {
+  t: TranslationStrings;
   feedMode: FeedMode;
   onFeedModeChange: (mode: FeedMode) => void;
   liveSource: LiveVideoSource;
@@ -29,6 +31,7 @@ interface ControlPanelProps {
 }
 
 export function ControlPanel({
+  t,
   feedMode,
   onFeedModeChange,
   liveSource,
@@ -69,7 +72,7 @@ export function ControlPanel({
         {/* Mode Switch */}
         <section className="flex flex-col gap-1">
           <span className="font-headline text-title-md uppercase tracking-wide leading-none">
-            MODE
+            {t.mode}
           </span>
           <div className="grid grid-cols-2 border-[3px] border-ink-black rounded-sm overflow-hidden">
             <button
@@ -82,7 +85,7 @@ export function ControlPanel({
                   : 'bg-bg-paper text-ink-black hover:bg-pop-yellow/40'
               }`}
             >
-              LIVE STREAM
+              {t.liveStream}
             </button>
             <button
               id="mode-offline-btn"
@@ -94,7 +97,7 @@ export function ControlPanel({
                   : 'bg-bg-paper text-ink-black hover:bg-pop-yellow/40'
               }`}
             >
-              OFFLINE UPLOAD
+              {t.offlineUpload}
             </button>
           </div>
         </section>
@@ -106,7 +109,7 @@ export function ControlPanel({
               htmlFor="video-source-select"
               className="font-headline text-title-md uppercase tracking-wide leading-none"
             >
-              VIDEO SOURCE
+              {t.videoSource}
             </label>
             <select
               id="video-source-select"
@@ -122,7 +125,7 @@ export function ControlPanel({
         ) : (
           <section className="flex flex-col gap-1">
             <span className="font-headline text-title-md uppercase tracking-wide leading-none">
-              UPLOAD DRONE IMAGE / VIDEO
+              {t.uploadTitle}
             </span>
             <label
               htmlFor="drone-file-input"
@@ -145,7 +148,7 @@ export function ControlPanel({
                 cloud_upload
               </span>
               <span id="upload-status-text" className="font-mono text-[10px] break-all line-clamp-1">
-                {uploadedMedia ? uploadedMedia.name : 'DROP MP4 / MOV / JPG'}
+                {uploadedMedia ? uploadedMedia.name : t.dropHint}
               </span>
               <input
                 ref={fileInputRef}
@@ -161,12 +164,14 @@ export function ControlPanel({
 
         {/* Model Weights Path */}
         <ModelArchitectureSlot
+          t={t}
           weightsPath={weightsPath}
           onWeightsPathChange={onWeightsPathChange}
         />
 
         {/* 4 Mandatory Sliders */}
         <DetectionParametersSlot
+          t={t}
           confidenceThreshold={confidenceThreshold}
           iouThreshold={iouThreshold}
           spreadWindowFrames={spreadWindowFrames}
@@ -193,7 +198,7 @@ export function ControlPanel({
               {isPatrolling ? 'stop_circle' : 'play_circle'}
             </span>
             <span id="start-patrol-label">
-              {isPatrolling ? 'STOP STREAM' : 'START LIVE STREAM'}
+              {isPatrolling ? t.stopStream : t.startLiveStream}
             </span>
           </button>
         ) : (
@@ -208,9 +213,7 @@ export function ControlPanel({
               <span className="material-symbols-outlined text-base shrink-0" aria-hidden="true">
                 {isExportingVideo ? 'hourglass_top' : 'download'}
               </span>
-              <span>
-                {isExportingVideo ? 'EXPORTING...' : 'DOWNLOAD TRACKED VIDEO'}
-              </span>
+              <span>{isExportingVideo ? t.exporting : t.downloadTrackedVideo}</span>
             </button>
             <button
               id="download-log-btn"
@@ -221,7 +224,7 @@ export function ControlPanel({
               <span className="material-symbols-outlined text-base shrink-0" aria-hidden="true">
                 description
               </span>
-              <span>DOWNLOAD LOG (.CSV)</span>
+              <span>{t.downloadLog}</span>
             </button>
           </>
         )}

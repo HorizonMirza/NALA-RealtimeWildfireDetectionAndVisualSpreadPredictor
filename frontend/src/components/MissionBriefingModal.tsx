@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
+import type { TranslationStrings } from '../i18n/translations';
 
 interface MissionBriefingModalProps {
   isOpen: boolean;
   onClose: () => void;
+  t?: TranslationStrings;
 }
 
 const ZOOM_BLAST_DURATION_MS = 1050;
 
-export function MissionBriefingModal({ isOpen, onClose }: MissionBriefingModalProps) {
+export function MissionBriefingModal({ isOpen, onClose, t }: MissionBriefingModalProps) {
   const [isExiting, setIsExiting] = useState(false);
 
   useEffect(() => {
@@ -75,14 +77,14 @@ export function MissionBriefingModal({ isOpen, onClose }: MissionBriefingModalPr
           </div>
 
           <div className="bg-pop-yellow border-[3px] border-ink-black px-gutter-md py-gutter-xs comic-badge">
-            <p className="font-body text-label-sm sm:text-label-lg text-ink-black uppercase font-bold sm:whitespace-nowrap">
-              Realtime Wildfire Detection And Visual Spread Predictor
+            <p className="font-body text-label-sm sm:text-label-lg text-on-pop-yellow uppercase font-bold sm:whitespace-nowrap">
+              {t?.subtitle ?? 'Realtime Wildfire Detection And Visual Spread Predictor'}
             </p>
           </div>
 
           <p className="font-body text-body-md max-w-lg">
-            Early Wildfire and Smoke Detection from Drone Aerial Imagery Using Object Detection
-            Architectures
+            {t?.coverDesc ??
+              'Early Wildfire and Smoke Detection from Drone Aerial Imagery Using Object Detection Architectures'}
           </p>
 
           <div className="pt-gutter-xs rotate-1">
@@ -98,7 +100,7 @@ export function MissionBriefingModal({ isOpen, onClose }: MissionBriefingModalPr
               <span className="material-symbols-outlined" aria-hidden="true">
                 rocket_launch
               </span>
-              <span>START MONITORING!</span>
+              <span>{t?.startMonitoring ?? 'START MONITORING!'}</span>
             </button>
           </div>
         </div>

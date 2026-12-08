@@ -179,3 +179,67 @@
 .tr-zoom-blast-bg {
   animation: tr-zoom-blast-bg 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* =========================================================
+   POP-ART COMIC DARK MODE (html.dark)
+   ========================================================= */
+html.dark body,
+html.dark .halftone-bg {
+  background-color: #141418;
+  background-image: radial-gradient(rgba(250, 245, 232, 0.1) 1.35px, transparent 1.35px);
+  color: #FAF5E8;
+}
+
+html.dark .bg-bg-card {
+  background-color: #1E1E24;
+  color: #FAF5E8;
+}
+
+html.dark .bg-bg-paper {
+  background-color: #272730;
+  color: #FAF5E8;
+}
+
+html.dark .text-ink-black {
+  color: #FAF5E8;
+}
+
+/* Keep crisp dark ink text on yellow pop-art surfaces */
+html.dark .bg-pop-yellow,
+html.dark .bg-pop-yellow *,
+html.dark .halftone-yellow,
+html.dark .halftone-yellow *,
+html.dark .text-on-pop-yellow {
+  color: #111111;
+}
+
+html.dark .comic-panel {
+  border-color: #09090B;
+  box-shadow: 5px 5px 0px #000000;
+}
+
+html.dark .comic-shadow {
+  border-color: #09090B;
+  box-shadow: 4px 4px 0px #000000;
+}
+
+html.dark .comic-badge {
+  border-color: #09090B;
+  box-shadow: 3px 3px 0px #000000;
+}
+
+html.dark select,
+html.dark input[type='text'] {
+  background-color: #272730;
+  color: #FAF5E8;
+  border-color: #09090B;
+}
+
+html.dark .comic-scroll::-webkit-scrollbar-track {
+  background: #1E1E24;
+  border-left: 2px solid #09090B;
+}
+
+html.dark .comic-scroll::-webkit-scrollbar-thumb {
+  background: #FACC15;
+}

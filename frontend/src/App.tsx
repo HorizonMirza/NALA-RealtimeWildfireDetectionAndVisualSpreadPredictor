@@ -5,6 +5,7 @@ import { DroneViewport, type DroneViewportHandle } from './components/DroneViewp
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { MissionBriefingModal } from './components/MissionBriefingModal';
 import { ComicToast } from './components/ComicToast';
+import { TRANSLATIONS, type Language } from './i18n/translations';
 import {
   INITIAL_DETECTIONS,
   INITIAL_LOGS,
@@ -29,11 +30,20 @@ import type {
 
 export function App() {
   const [briefingOpen, setBriefingOpen] = useState(true);
+  const [lang, setLang] = useState<Language>(() => {
+    const saved = window.localStorage.getItem('nala_lang');
+    return saved === 'id' ? 'id' : 'en';
+  });
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    return window.localStorage.getItem('nala_theme') === 'dark';
+  });
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
+
   const [feedMode, setFeedMode] = useState<FeedMode>('live');
   const [liveSource, setLiveSource] = useState<LiveVideoSource>('drone-sim');
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
 
-  // Mandatory ML settings (matching Gambar 2 & 3)
+  // Mandatory ML settings
   const [weightsPath, setWeightsPath] = useState('backend/models/best.pt');
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.25);
   const [iouThreshold, setIouThreshold] = useState(0.45);
@@ -60,6 +70,7 @@ export function App() {
   const viewportRef = useRef<DroneViewportHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  const t = TRANSLATIONS[lang];
   const webcamEnabled = feedMode === 'live' && liveSource === 'webcam-0' && isPatrolling;
 
   const filteredDetections = useMemo(
@@ -67,10 +78,26 @@ export function App() {
     [detections, confidenceThreshold]
   );
 
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    window.localStorage.setItem('nala_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  // Persist language
+  useEffect(() => {
+    window.localStorage.setItem('nala_lang', lang);
+  }, [lang]);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
   useEffect(() => {
@@ -96,6 +123,22 @@ export function App() {
       if (uploadedMedia?.url) URL.revokeObjectURL(uploadedMedia.url);
     };
   }, [uploadedMedia]);
+
+  const handleToggleMusic = useCallback(() => {
+    setMusicEnabled((prev) => {
+      const next = !prev;
+      showToast(next ? 'MUSIC READY: ON' : 'MUSIC: MUTED');
+      return next;
+    });
+  }, [showToast]);
+
+  const handleToggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => !prev);
+  }, []);
+
+  const handleToggleLang = useCallback(() => {
+    setLang((prev) => (prev === 'en' ? 'id' : 'en'));
+  }, []);
 
   const handleFileSelected = useCallback(
     async (file: File) => {
@@ -180,16 +223,22 @@ export function App() {
 
   return (
     <div className="h-screen overflow-hidden flex flex-col gap-2.5 p-2.5 max-w-[1600px] mx-auto">
-      {/* 1. Clean Pop-Art Header */}
+      {/* 1. Solid Red Pop-Art Top Bar (Logo Left | NALA Center | Music + Theme + ID/EN Right) */}
       <HeaderBanner
-        isPatrolling={isPatrolling}
-        isMockMode={nalaConfig.useMock}
+        t={t}
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        darkMode={darkMode}
+        onToggleDarkMode={handleToggleDarkMode}
+        musicEnabled={musicEnabled}
+        onToggleMusic={handleToggleMusic}
         onOpenBriefing={() => setBriefingOpen(true)}
       />
 
       {/* 2. Cinema Wide Fixed-Viewport Dashboard (L2 — No Scroll) */}
       <main className="grid grid-cols-1 lg:grid-cols-[260px_1fr_275px] gap-2.5 flex-1 min-h-0 overflow-hidden">
         <ControlPanel
+          t={t}
           feedMode={feedMode}
           onFeedModeChange={setFeedMode}
           liveSource={liveSource}
@@ -229,6 +278,7 @@ export function App() {
         />
 
         <TelemetryPanel
+          t={t}
           feedMode={feedMode}
           fps={fps}
           activeDetections={filteredDetections.length}
@@ -242,7 +292,7 @@ export function App() {
       </main>
 
       {/* 3. Initial Intro Cover Modal */}
-      <MissionBriefingModal isOpen={briefingOpen} onClose={() => setBriefingOpen(false)} />
+      <MissionBriefingModal t={t} isOpen={briefingOpen} onClose={() => setBriefingOpen(false)} />
 
       {/* Comic Action Feedback Toast */}
       <ComicToast message={toast} onDismiss={() => setToast(null)} />

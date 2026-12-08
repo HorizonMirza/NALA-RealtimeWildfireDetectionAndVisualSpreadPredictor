@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { FeedMode, TelemetryLogEvent, WindVector } from '../types/nala';
+import type { TranslationStrings } from '../i18n/translations';
 
 interface TelemetryPanelProps {
+  t: TranslationStrings;
   feedMode: FeedMode;
   fps: number;
   activeDetections: number;
@@ -15,6 +17,7 @@ interface TelemetryPanelProps {
 }
 
 export function TelemetryPanel({
+  t,
   feedMode,
   fps,
   activeDetections,
@@ -37,29 +40,29 @@ export function TelemetryPanel({
   const windDisplay =
     isStreaming || feedMode === 'offline'
       ? `${wind.directionLabel} ${wind.speedKmh} km/h`
-      : 'Unknown';
+      : t.unknown;
 
   return (
     <aside className={`${className} flex flex-col gap-2 min-h-0 h-full overflow-hidden`}>
-      {/* Mode-Aware Metrics matching Gambar 2 (Live) & Gambar 3 (Offline) */}
+      {/* Mode-Aware Metrics */}
       {feedMode === 'live' ? (
         <div className="grid grid-cols-2 gap-2 shrink-0">
           <article className="comic-panel bg-bg-card text-ink-black px-2.5 py-2">
-            <p className="font-mono text-[10px] uppercase font-bold">LIVE FPS</p>
+            <p className="font-mono text-[10px] uppercase font-bold">{t.liveFps}</p>
             <p className="font-display text-display-lg-mobile leading-none tabular-nums mt-0.5">
               {isStreaming ? fps.toFixed(1) : '0.0'}
             </p>
           </article>
 
           <article className="comic-panel bg-pop-blue text-on-pop-blue px-2.5 py-2">
-            <p className="font-mono text-[10px] uppercase font-bold">ACTIVE DETECTIONS</p>
+            <p className="font-mono text-[10px] uppercase font-bold">{t.activeDetections}</p>
             <p className="font-display text-display-lg-mobile leading-none tabular-nums comic-text-outline mt-0.5">
               {isStreaming ? activeDetections : 0}
             </p>
           </article>
 
           <article className="comic-panel halftone-yellow text-on-pop-yellow px-2.5 py-2">
-            <p className="font-mono text-[10px] uppercase font-bold">EXPANDING HOTSPOTS</p>
+            <p className="font-mono text-[10px] uppercase font-bold">{t.expandingHotspots}</p>
             <p
               id="hotspot-count"
               className="font-display text-display-lg-mobile leading-none tabular-nums mt-0.5"
@@ -69,7 +72,7 @@ export function TelemetryPanel({
           </article>
 
           <article className="comic-panel bg-bg-card text-ink-black px-2.5 py-2">
-            <p className="font-mono text-[10px] uppercase font-bold">INFERRED WIND</p>
+            <p className="font-mono text-[10px] uppercase font-bold">{t.inferredWind}</p>
             <p className="font-headline text-headline-md uppercase leading-tight mt-0.5 truncate">
               {windDisplay}
             </p>
@@ -79,7 +82,7 @@ export function TelemetryPanel({
         <div className="flex flex-col gap-2 shrink-0">
           <div className="grid grid-cols-2 gap-2">
             <article className="comic-panel bg-pop-blue text-on-pop-blue px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase font-bold">TOTAL LOGGED EVENTS</p>
+              <p className="font-mono text-[10px] uppercase font-bold">{t.totalLoggedEvents}</p>
               <p
                 id="total-events-count"
                 className="font-display text-display-lg-mobile leading-none tabular-nums comic-text-outline mt-0.5"
@@ -89,7 +92,7 @@ export function TelemetryPanel({
             </article>
 
             <article className="comic-panel halftone-yellow text-on-pop-yellow px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase font-bold">EXPANDING HOTSPOTS</p>
+              <p className="font-mono text-[10px] uppercase font-bold">{t.expandingHotspots}</p>
               <p
                 id="hotspot-count"
                 className="font-display text-display-lg-mobile leading-none tabular-nums mt-0.5"
@@ -101,23 +104,23 @@ export function TelemetryPanel({
 
           <article className="comic-panel bg-bg-card text-ink-black px-2.5 py-2 flex items-center justify-between">
             <div>
-              <p className="font-mono text-[10px] uppercase font-bold">LATEST INFERRED WIND</p>
+              <p className="font-mono text-[10px] uppercase font-bold">{t.latestInferredWind}</p>
               <p className="font-headline text-headline-md uppercase leading-tight">
                 {windDisplay}
               </p>
             </div>
-            <span className="bg-pop-yellow border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+            <span className="bg-pop-yellow text-on-pop-yellow border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
               {wind.spreadRisk}
             </span>
           </article>
         </div>
       )}
 
-      {/* Structured Detection Log Table (timestamp_sec, frame_id, track_id, class_name) */}
+      {/* Structured Detection Log Table */}
       <article className="comic-panel bg-bg-card text-ink-black flex flex-col flex-1 min-h-0 overflow-hidden">
         <header className="bg-pop-yellow text-on-pop-yellow border-b-[3px] border-ink-black px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
           <h3 className="font-headline text-headline-md uppercase tracking-wide leading-none">
-            EVENT LOG TABLE
+            {t.eventLogTable}
           </h3>
           <button
             type="button"
@@ -133,10 +136,10 @@ export function TelemetryPanel({
           <table className="w-full border-collapse font-mono text-[10px] tabular-nums">
             <thead className="sticky top-0 bg-bg-paper border-b-2 border-ink-black z-10">
               <tr className="text-left uppercase">
-                <th className="py-1 px-1.5 border-r border-ink-black/30">sec</th>
-                <th className="py-1 px-1.5 border-r border-ink-black/30">frame</th>
-                <th className="py-1 px-1.5 border-r border-ink-black/30">id</th>
-                <th className="py-1 px-1.5">class</th>
+                <th className="py-1 px-1.5 border-r border-ink-black/30">{t.colSec}</th>
+                <th className="py-1 px-1.5 border-r border-ink-black/30">{t.colFrame}</th>
+                <th className="py-1 px-1.5 border-r border-ink-black/30">{t.colId}</th>
+                <th className="py-1 px-1.5">{t.colClass}</th>
               </tr>
             </thead>
             <tbody>

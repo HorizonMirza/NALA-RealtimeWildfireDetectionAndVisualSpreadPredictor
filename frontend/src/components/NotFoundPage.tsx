@@ -1,4 +1,3 @@
-import { playUiSfx } from '../utils/soundEffects';
 import type { TranslationStrings } from '../i18n/translations';
 
 interface NotFoundPageProps {
@@ -8,7 +7,6 @@ interface NotFoundPageProps {
 
 export function NotFoundPage({ onGoHome, t }: NotFoundPageProps) {
   const handleBack = () => {
-    playUiSfx();
     onGoHome();
   };
 
@@ -50,7 +48,7 @@ export function NotFoundPage({ onGoHome, t }: NotFoundPageProps) {
               className="comic-shadow btn-yellow-flash relative z-10 bg-pop-red text-on-pop-red px-8 py-3 font-headline text-headline-lg uppercase tracking-wider flex items-center justify-center gap-gutter-sm cursor-pointer"
             >
               <span className="btn-pop-badge pointer-events-none opacity-0 scale-50 transition-all duration-150 absolute -top-4 -right-5 bg-pop-red text-pop-yellow border-[3px] border-[#111111] px-2 py-0.5 font-headline text-label-lg tracking-wider shadow-[2px_2px_0px_#111111]">
-                GO!
+                {t?.goBadge ?? 'GO!'}
               </span>
               <span className="material-symbols-outlined" aria-hidden="true">
                 home

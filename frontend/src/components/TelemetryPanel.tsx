@@ -46,8 +46,11 @@ export function TelemetryPanel({
           ? t.riskModerate
           : t.riskLow;
 
+  const localizedDir =
+    t.dirMap[wind.directionLabel as keyof typeof t.dirMap] ?? wind.directionLabel;
+
   const windDisplay = isStreaming
-    ? `${wind.directionLabel} ${wind.speedKmh} km/h`
+    ? `${localizedDir} ${wind.speedKmh} km/h`
     : t.unknown;
 
   return (
@@ -137,7 +140,7 @@ export function TelemetryPanel({
           <button
             type="button"
             onClick={onExportCsv}
-            title="Export Detection Log as CSV"
+            title={t.exportCsvTooltip}
             className="bg-[#FFFFFF] text-[#111111] border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer hover:bg-pop-blue hover:text-on-pop-blue transition-colors duration-snap"
           >
             CSV

@@ -312,7 +312,7 @@ export function App() {
         setExpandingHotspots(0);
         setTotalEvents(0);
         setHasTrackedVideo(false);
-        showToast(`LIVE YOLO26s TRACKING: ${file.name.toUpperCase()}`);
+        showToast(`${t.toastLiveTracking}: ${file.name.toUpperCase()}`);
         return;
       }
 
@@ -356,10 +356,10 @@ export function App() {
         showToast(result.message);
       } catch (err) {
         console.error(err);
-        showToast('UPLOAD FAILED — CHECK BACKEND CONNECTION');
+        showToast(t.toastUploadFailed);
       }
     },
-    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha, showToast]
+    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha, t, showToast]
   );
 
   const handleTogglePatrol = useCallback(() => {
@@ -395,25 +395,25 @@ export function App() {
         });
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
-        showToast(`SAVED ${filename}`);
+        showToast(`${t.toastSaved} ${filename}`);
       } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
         const blob = await fetchBackendTrackedVideo();
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
-        showToast(`SAVED ${filename}`);
+        showToast(`${t.toastSaved} ${filename}`);
       } else if (viewportRef.current) {
         // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
         //    or Mock Mode Video -> Full duration WebM
         const format = await viewportRef.current.exportAnnotatedMedia();
         showToast(
           format === 'webm'
-            ? `SAVED ${formatNalaFilename('webm')}`
-            : `SAVED ${formatNalaFilename('png')}`
+            ? `${t.toastSaved} ${formatNalaFilename('webm')}`
+            : `${t.toastSaved} ${formatNalaFilename('png')}`
         );
       }
     } catch (err) {
       console.error(err);
-      showToast('SAVE RESULT FAILED');
+      showToast(t.toastSaveFailed);
     } finally {
       setIsExportingVideo(false);
     }
@@ -426,18 +426,19 @@ export function App() {
     spreadWindowFrames,
     windAlpha,
     lang,
+    t,
     showToast,
   ]);
 
   const handleDownloadLog = useCallback(async () => {
     try {
       await downloadTelemetryLogCsv(logs);
-      showToast(`EXPORTED ${logs.length} LOG ROWS TO CSV!`);
+      showToast(`${logs.length} ${t.toastExportedRows}`);
     } catch (err) {
       console.error(err);
-      showToast('LOG EXPORT FAILED');
+      showToast(t.toastExportFailed);
     }
-  }, [logs, showToast]);
+  }, [logs, t, showToast]);
 
   const handleWebcamError = useCallback(
     (reason: string) => {

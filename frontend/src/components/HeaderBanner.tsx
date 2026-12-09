@@ -94,8 +94,8 @@ export function HeaderBanner({
           id="toggle-lang-btn"
           type="button"
           onClick={onToggleLang}
-          title="Switch Language (ID / EN)"
-          aria-label="Switch Language"
+          title={t.switchLangTooltip}
+          aria-label={t.switchLangTooltip}
           className={`comic-badge comic-btn-press w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center cursor-pointer font-mono text-[11px] sm:text-[12px] font-bold uppercase transition-all duration-snap hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#111111] ${
             lang === 'id'
               ? 'bg-[#FACC15] text-[#111111]'

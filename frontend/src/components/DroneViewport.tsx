@@ -71,7 +71,8 @@ function drawSpreadVector(
   len: number,
   width: number,
   height: number,
-  wind: WindVector
+  wind: WindVector,
+  t?: TranslationStrings
 ) {
   const tipX = startX + Math.cos(rad) * len;
   const tipY = startY + Math.sin(rad) * len;
@@ -115,7 +116,11 @@ function drawSpreadVector(
   ctx.stroke();
 
   // Non-overlapping Spread Tag past the arrow tip
-  const spreadTag = `SPREAD → ${wind.directionLabel} (${wind.speedKmh} KM/H)`;
+  const spreadLabel = t?.spreadLabel ?? 'SPREAD';
+  const dirLabel =
+    (t?.dirMap?.[wind.directionLabel as keyof typeof t.dirMap] as string | undefined) ??
+    wind.directionLabel;
+  const spreadTag = `${spreadLabel} → ${dirLabel} (${wind.speedKmh} KM/H)`;
   ctx.font = '700 10px "JetBrains Mono", monospace';
   const tagW = ctx.measureText(spreadTag).width + 14;
   const tagH = 19;
@@ -135,7 +140,8 @@ function drawComicDetections(
   detections: DetectionBox[],
   wind: WindVector,
   spreadWindowFrames: number,
-  windAlpha: number
+  windAlpha: number,
+  t?: TranslationStrings
 ) {
   const rad = ((wind.degrees - 90) * Math.PI) / 180;
   const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.12);
@@ -152,7 +158,8 @@ function drawComicDetections(
     const boxColor = isFire ? '#D93829' : '#FACC15';
     const textColor = isFire ? '#FFFFFF' : '#111111';
     const pct = Math.round(det.confidence * 100);
-    const fullLabel = `ID:${det.id} ${det.label} [${pct}%]`;
+    const classLabel = isFire ? (t?.classFire ?? 'FIRE') : (t?.classSmoke ?? 'SMOKE');
+    const fullLabel = `ID:${det.id} ${classLabel} [${pct}%]`;
     const labelY = Math.max(4, y - 24);
 
     // BX5: Soft Heatmap Zone Box
@@ -168,7 +175,7 @@ function drawComicDetections(
 
     // BX3: Clean Fire Spread Vector
     if (isFire) {
-      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, wind);
+      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, wind, t);
     }
   }
 }
@@ -205,7 +212,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
       if (feedMode === 'live' && webcamEnabled) {
         if (!navigator.mediaDevices?.getUserMedia) {
-          onWebcamError('Webcam API not available.');
+          onWebcamError(t?.toastWebcamUnavailable ?? 'Webcam API not available.');
           setWebcamStream(null);
           return;
         }
@@ -222,7 +229,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           .catch(() => {
             if (!cancelled) {
               setWebcamStream(null);
-              onWebcamError('Camera permission unavailable.');
+              onWebcamError(t?.toastCameraDenied ?? 'Camera permission unavailable.');
             }
           });
       } else {
@@ -322,7 +329,8 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           detections,
           wind,
           spreadWindowFrames,
-          windAlpha
+          windAlpha,
+          t
         );
       };
 
@@ -330,7 +338,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       const observer = new ResizeObserver(render);
       observer.observe(container);
       return () => observer.disconnect();
-    }, [detections, wind, spreadWindowFrames, windAlpha]);
+    }, [detections, wind, spreadWindowFrames, windAlpha, t]);
 
     useImperativeHandle(ref, () => ({
       exportAnnotatedMedia: async () => {
@@ -370,7 +378,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             ctx.drawImage(imgRef.current, 0, 0, width, height);
           }
 
-          drawComicDetections(ctx, width, height, detections, wind, spreadWindowFrames, windAlpha);
+          drawComicDetections(ctx, width, height, detections, wind, spreadWindowFrames, windAlpha, t);
 
           ctx.fillStyle = '#FAF5E8';
           ctx.fillRect(14, height - 38, 330, 26);

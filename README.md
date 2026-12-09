@@ -11,18 +11,18 @@
       <sub><b>Welcome Screen</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="documentation/screenshots/dashboard.png" alt="NALA Live Stream Dashboard" width="100%" /><br />
-      <sub><b>Live Stream Dashboard</b></sub>
+      <img src="documentation/screenshots/notfound.png" alt="NALA 404 Comic Page" width="100%" /><br />
+      <sub><b>404 Comic Page</b></sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="documentation/screenshots/detection.png" alt="NALA Fire & Spread Detection" width="100%" /><br />
-      <sub><b>Wildfire &amp; Spread Detection</b></sub>
+      <img src="documentation/screenshots/dashboard.png" alt="NALA Live Stream" width="100%" /><br />
+      <sub><b>Live Stream</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="documentation/screenshots/notfound.png" alt="NALA 404 Comic Page" width="100%" /><br />
-      <sub><b>404 Comic Page</b></sub>
+      <img src="documentation/screenshots/offline.png" alt="NALA Offline Upload" width="100%" /><br />
+      <sub><b>Offline Upload</b></sub>
     </td>
   </tr>
 </table>
@@ -75,7 +75,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 ├── documentation/                        # Project docs & visual guides
 │   ├── Manual Book - NALA.pdf            # Official 16-page Vintage Comic Manual Book (ID)
 │   ├── MANUAL_BOOK.md                    # Markdown version of the User Manual Book
-│   ├── screenshots/                      # HD Retina previews (welcome, dashboard, detection, 404)
+│   ├── screenshots/                      # HD Retina previews (welcome, 404, live, offline)
 │   ├── ARCHITECTURE.md                   # System architecture & API contracts
 │   ├── DEPLOYMENT.md                     # Local & cloud deployment guide
 │   ├── DESIGN.md                         # Comic Pop-Art design system

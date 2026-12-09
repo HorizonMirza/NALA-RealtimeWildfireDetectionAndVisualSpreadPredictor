@@ -2,7 +2,7 @@
 
 **Live:** [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app)  
 **API Health:** [Railway Backend](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health)  
-**Manual Book:** [User Manual (ID)](documentation/MANUAL_BOOK.md)
+**Manual Book:** [PDF Comic Edition (ID)](documentation/Manual%20Book%20-%20NALA.pdf) · [Markdown (ID)](documentation/MANUAL_BOOK.md)
 
 ![Dashboard of nala-wildfire.vercel.app: Classic American Comic Book Pop-Art interface for wildfire detection and spread prediction](documentation/screenshots/dashboard.png)
 
@@ -46,7 +46,7 @@ Powered by a **YOLO26s** (`yolo26s_best.pt`) object detector fused with **Farneb
 |---|---|
 | `frontend/` | React + Vite Pop-Art dashboard: components, Canvas 2D renderer, WebSocket client, EN/ID i18n, Vercel config |
 | `backend/` | FastAPI server, YOLO26s + Farneback Optical Flow engine, training scripts, and production `Dockerfile` |
-| `documentation/` | [Manual Book](documentation/MANUAL_BOOK.md), [PRD](documentation/PRD.md), [design](documentation/DESIGN.md), [architecture](documentation/ARCHITECTURE.md), [workflow](documentation/WORKFLOW.md), [deployment](documentation/DEPLOYMENT.md), [skill](documentation/SKILL.md) |
+| `documentation/` | [Manual Book PDF](documentation/Manual%20Book%20-%20NALA.pdf), [Manual Book MD](documentation/MANUAL_BOOK.md), [PRD](documentation/PRD.md), [design](documentation/DESIGN.md), [architecture](documentation/ARCHITECTURE.md), [workflow](documentation/WORKFLOW.md), [deployment](documentation/DEPLOYMENT.md), [skill](documentation/SKILL.md) |
 | `AGENTS.md` | Repository conventions and engineering guardrails |
 
-© Muhammad Mirza Wirya. All rights reserved.
+© Muhammad Mirza Wirya & Nathan Valliant. All rights reserved.

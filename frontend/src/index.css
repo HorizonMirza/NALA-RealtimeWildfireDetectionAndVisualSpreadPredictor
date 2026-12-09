@@ -290,3 +290,25 @@ html.dark .force-light-modal .comic-shadow {
 .nala-drone-float {
   animation: drone-float 2.6s ease-in-out infinite;
 }
+
+/* MS1: Jet Boost Takeoff (Hover + Click -> /welcome) */
+@keyframes ms1-hover-buzz {
+  0% { transform: translateY(-4px) rotate(-8deg) scale(1.08); }
+  100% { transform: translateY(-7px) rotate(-5deg) scale(1.11); }
+}
+@keyframes ms1-jet-launch {
+  0% { transform: scale(1.06) rotate(-8deg); opacity: 1; }
+  30% { transform: translate(-8px, 6px) scale(0.92) rotate(-14deg); opacity: 1; }
+  100% { transform: translate(120px, -65px) scale(1.25) rotate(12deg); opacity: 0; }
+}
+.nala-mascot-ms1:hover .nala-drone-float {
+  animation: ms1-hover-buzz 0.34s ease-in-out infinite alternate;
+  filter: drop-shadow(4px 6px 0px #111111) drop-shadow(0 0 8px #FACC15);
+}
+.nala-mascot-ms1:hover .ms1-home-pill {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.nala-mascot-ms1.ms1-launching .nala-drone-float {
+  animation: ms1-jet-launch 0.52s cubic-bezier(0.2, 0.9, 0.2, 1) forwards !important;
+}

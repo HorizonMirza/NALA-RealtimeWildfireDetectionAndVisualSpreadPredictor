@@ -418,34 +418,93 @@ export function formatNalaFilename(ext: string): string {
   return `Nala - ${hh}.${mm} - ${day} ${month} ${year}.${ext}`;
 }
 
+function escapeHtml(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 /**
- * Exports Telemetry Event Log as a downloadable CSV file (or fetches from FastAPI in live mode).
+ * Exports Telemetry Event Log as a formatted Pop-Art Excel table (.xls, EX2 style)
+ * that opens cleanly in Microsoft Excel, LibreOffice Calc, and Google Sheets.
  */
 export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promise<void> {
-  const filename = formatNalaFilename('csv');
+  const filename = formatNalaFilename('xls');
+  const exportedAt = new Date().toLocaleString();
+  const fireCount = logs.filter((l) => l.severity === 'fire').length;
+  const smokeCount = logs.filter((l) => l.severity === 'smoke').length;
 
-  if (!USE_MOCK) {
-    const response = await fetch(`${API_BASE_URL}/api/export/log`);
-    if (response.ok) {
-      const blob = await response.blob();
-      triggerBrowserDownload(blob, filename);
-      return;
-    }
-  }
+  const rowsHtml = logs
+    .map((log, idx) => {
+      const rowBg = idx % 2 === 1 ? '#FAF5E8' : '#FFFFFF';
+      const isFire = log.severity === 'fire';
+      const isSmoke = log.severity === 'smoke';
+      const clsBg = isFire ? '#D93829' : isSmoke ? '#FACC15' : '#E2E8F0';
+      const clsFg = isFire ? '#FFFFFF' : '#111111';
+      const clsName = (log.className ?? log.severity).toUpperCase();
+      const confStr = log.confidence !== undefined ? `${Math.round(log.confidence * 100)}%` : '-';
 
-  const header = ['timestamp_sec', 'frame_id', 'track_id', 'class_name', 'timestamp', 'confidence', 'message'];
-  const rows = logs.map((log, idx) => [
-    (log.timestampSec ?? idx * 0.5).toFixed(2),
-    log.frameId ?? idx,
-    log.trackId ?? '',
-    log.className ?? log.severity.toUpperCase(),
-    log.timestamp,
-    log.confidence !== undefined ? `${Math.round(log.confidence * 100)}%` : '',
-    `"${log.message.replace(/"/g, '""')}"`,
-  ]);
+      return `
+        <tr style="background-color:${rowBg};">
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">${idx + 1}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">${escapeHtml(log.timestamp)}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;">${(log.timestampSec ?? idx * 0.5).toFixed(2)}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;">${log.frameId ?? idx}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">#${String(log.trackId ?? 0).padStart(2, '0')}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;font-weight:bold;background-color:${clsBg};color:${clsFg};">${escapeHtml(clsName)}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;font-weight:bold;">${confStr}</td>
+          <td style="border:1px solid #111111;padding:6px 8px;text-align:left;">${escapeHtml(log.message)}</td>
+        </tr>`;
+    })
+    .join('');
 
-  const csvContent = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const excelHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8" />
+        <style>
+          body { font-family: Consolas, "Courier New", Arial, sans-serif; color: #111111; }
+          table { border-collapse: collapse; width: 100%; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <tr>
+            <td colspan="8" style="background-color:#D93829;color:#FACC15;border:2px solid #111111;padding:10px 12px;font-size:15pt;font-weight:bold;letter-spacing:1px;">
+              NALA // WILDFIRE DETECTION LOG TABLE
+            </td>
+          </tr>
+          <tr>
+            <td colspan="8" style="background-color:#FAF5E8;color:#111111;border:1px solid #111111;padding:6px 10px;font-size:9.5pt;font-weight:bold;">
+              Exported: ${escapeHtml(exportedAt)} &nbsp;|&nbsp; Total Events: ${logs.length} &nbsp;|&nbsp; Fire: ${fireCount} &nbsp;|&nbsp; Smoke: ${smokeCount}
+            </td>
+          </tr>
+          <tr style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;">
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">NO</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">TIME</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">SEC</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">FRAME</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">TRACK ID</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">CLASS</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">CONF</th>
+            <th style="border:2px solid #111111;padding:7px 8px;text-align:left;">MESSAGE</th>
+          </tr>
+          ${
+            rowsHtml ||
+            `<tr><td colspan="8" style="border:1px solid #111111;padding:10px;text-align:center;color:#64748B;">No detection events recorded.</td></tr>`
+          }
+        </table>
+      </body>
+    </html>
+  `;
+
+  const blob = new Blob(['\ufeff' + excelHtml], {
+    type: 'application/vnd.ms-excel;charset=utf-8;',
+  });
   triggerBrowserDownload(blob, filename);
 }
 

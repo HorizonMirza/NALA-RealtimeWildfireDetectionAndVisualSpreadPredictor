@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Language, TranslationStrings } from '../i18n/translations';
 
 interface HeaderBannerProps {
@@ -21,22 +22,38 @@ export function HeaderBanner({
   onToggleMusic,
   onOpenBriefing,
 }: HeaderBannerProps) {
+  const [isLaunching, setIsLaunching] = useState(false);
+
+  const handleMascotClick = () => {
+    if (isLaunching) return;
+    setIsLaunching(true);
+    window.setTimeout(() => {
+      onOpenBriefing();
+      setIsLaunching(false);
+    }, 480);
+  };
+
   return (
     <header className="relative z-20 overflow-visible shrink-0 bg-pop-red comic-panel px-2.5 sm:px-4 py-1.5 grid grid-cols-[auto_1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
-      {/* Left: Flying Breakout NALA Mascot Logo (LOGO 5; Click opens Cover) */}
+      {/* Left: Flying Breakout NALA Mascot Logo (MS1 Jet Boost Takeoff -> /welcome) */}
       <div className="flex items-center justify-start overflow-visible">
         <button
           id="open-briefing-btn"
           type="button"
-          onClick={onOpenBriefing}
+          onClick={handleMascotClick}
           title={t.logoTooltip}
-          className="relative z-30 -my-2 sm:-my-4 lg:-my-5 -ml-1 bg-transparent border-0 p-0 cursor-pointer"
+          className={`nala-mascot-ms1 relative z-30 -my-2 sm:-my-4 lg:-my-5 -ml-1 bg-transparent border-0 p-0 cursor-pointer flex items-center ${
+            isLaunching ? 'ms1-launching' : ''
+          }`}
         >
           <img
             src="/assets/nala-logo.png"
-            alt="NALA Logo"
-            className="nala-drone-float h-11 sm:h-14 lg:h-[76px] w-auto object-contain block select-none drop-shadow-[3px_5px_0px_#111111] hover:scale-110 transition-transform duration-snap"
+            alt="Nala Logo"
+            className="nala-drone-float h-11 sm:h-14 lg:h-[76px] w-auto object-contain block select-none drop-shadow-[3px_5px_0px_#111111]"
           />
+          <span className="ms1-home-pill pointer-events-none hidden sm:inline-block opacity-0 translate-y-1 scale-90 transition-all duration-150 absolute left-14 lg:left-[78px] -top-1 bg-[#FFFFFF] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap">
+            HOME!
+          </span>
         </button>
       </div>
 

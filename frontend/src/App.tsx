@@ -108,11 +108,11 @@ export function App() {
   // Sync dynamic browser tab title per route
   useEffect(() => {
     if (isCoverPage) {
-      document.title = 'NALA - Welcome';
+      document.title = 'Nala - Welcome';
     } else if (isDashboardPage) {
-      document.title = 'NALA - App';
+      document.title = 'Nala - App';
     } else {
-      document.title = 'NALA - 404 Not Found';
+      document.title = 'Nala - 404 Not Found';
     }
   }, [isCoverPage, isDashboardPage]);
 

@@ -2,51 +2,67 @@
 
 **Live:** [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app)  
 **API Health:** [Railway Backend](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health)  
-**Manual Book:** [PDF Comic Edition (ID)](documentation/Manual%20Book%20-%20NALA.pdf) · [Markdown (ID)](documentation/MANUAL_BOOK.md)
+**Manual Book:** [Download Manual Book (PDF)](https://raw.githubusercontent.com/HorizonMirza/NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/main/documentation/Manual%20Book%20-%20NALA.pdf)
 
 ![Dashboard of nala-wildfire.vercel.app: Classic American Comic Book Pop-Art interface for wildfire detection and spread prediction](documentation/screenshots/dashboard.png)
 
 ## Modules
 
-Every screen comes in Indonesian and English, supports Light and Dark themes, and is built responsive across desktop, tablet, and mobile.
-
 | Module | What's there |
 |---|---|
-| **Cover (`/welcome`)** | Pop-Art sunburst landing card, project overview, and `START MONITORING!` Zoom Blast transition |
-| **Live Stream (`/app`)** | Real-time webcam/drone feed over WebSocket (`/ws/frame`), mobile & tablet front/back camera switch with synced mirroring |
-| **Offline Upload (`/app`)** | Photo & video drag-and-drop analysis with real-time synced playback, timeline scrubbing, and debounced slider re-detection |
-| **Detection Settings** | Live controls for Confidence, IoU Threshold, Spread Window (frames), Wind Weight ($\alpha$), plus one-click `RESET DEFAULT` |
-| **Telemetry & Event Log** | Live FPS, active/total detections, expanding hotspots, inferred wind vector, and scrollable event log table |
-| **Save & Export** | Full-duration annotated `.mp4` / `.png` download with live percentage bar (`SAVE RESULT`) and Pop-Art formatted Excel `.xls` table (`EXPORT RESULT`) |
+| **Cover (`/welcome`)** | Pop-Art landing card with Zoom Blast transition into `/app` |
+| **Live Stream (`/app`)** | Real-time webcam/drone WebSocket feed & mobile front/back camera switch |
+| **Offline Upload (`/app`)** | Photo & video analysis with synced playback and live slider re-detection |
+| **Detection Settings** | Confidence, IoU, Spread Window, Wind Weight ($\alpha$), and `RESET DEFAULT` |
+| **Telemetry & Event Log** | Live FPS, active detections, expanding hotspots, wind vector, and log table |
+| **Save & Export** | Annotated `.mp4` / `.png` download (`0%`–`100%`) and Pop-Art Excel `.xls` export |
 | **404 Page** | Custom Pop-Art radar signal-lost fallback with quick return to `/welcome` |
-
-## AI & Inference Highlights
-
-Powered by a **YOLO26s** (`yolo26s_best.pt`) object detector fused with **Farneback Optical Flow**.
-
-- **Real-time tracking:** non-blocking FastAPI WebSocket (`/ws/frame`) with isolated per-session IoU tracking and backpressure control so frames never lag
-- **Visual spread prediction:** blends fire bounding-box growth momentum with apparent smoke wind vectors ($\alpha$) to draw yellow spread cones, red arrowheads, and directional speed tags
-- **Full-duration video export:** server-side async render jobs (`/api/export/annotated-video/start`, `/status`, `/download`) with real frame-by-frame progress (`0%`–`100%`) and identical BX5/BX3 overlays
-- **Structured Excel reporting:** exports styled Pop-Art `.xls` tables (`Nala - HH.MM - D Month YYYY.xls`) with color-coded `FIRE`/`SMOKE` cells and summary metrics
-- **Zero-backend fallback:** set `VITE_USE_MOCK=true` to preview the complete dashboard offline with simulated telemetry
 
 ## Tech Stack
 
 | Layer | Tools |
 |---|---|
-| **Frontend** | React 18, Vite 6, TypeScript (strict), Tailwind CSS 3, Canvas 2D |
-| **AI & Vision** | PyTorch (CPU), Ultralytics YOLO26s, OpenCV (Farneback Optical Flow), NumPy |
+| **Frontend** | React 18, Vite 6, TypeScript, Tailwind CSS 3, Canvas 2D |
+| **AI & Vision** | PyTorch (CPU), Ultralytics YOLO26s, OpenCV (Optical Flow), NumPy |
 | **Backend API** | FastAPI, Uvicorn, WebSockets, Pydantic |
-| **Motion & Audio** | Pure CSS animations (Zoom Blast, Diagonal Comic Curtain, Smooth Theme Morph, Stamp Pop) and Web Audio API Comic Pop SFX |
-| **Deployment** | Frontend on Vercel (auto-deploy from `main`), Backend Docker container on Railway |
+| **Motion & Audio** | Pure CSS Comic Transitions & Web Audio API Pop SFX |
+| **Deployment** | Vercel (Frontend) & Railway Docker (Backend) |
 
-## Repository
+## Project Structure
 
-| Path | Contents |
-|---|---|
-| `frontend/` | React + Vite Pop-Art dashboard: components, Canvas 2D renderer, WebSocket client, EN/ID i18n, Vercel config |
-| `backend/` | FastAPI server, YOLO26s + Farneback Optical Flow engine, training scripts, and production `Dockerfile` |
-| `documentation/` | [Manual Book PDF](documentation/Manual%20Book%20-%20NALA.pdf), [Manual Book MD](documentation/MANUAL_BOOK.md), [PRD](documentation/PRD.md), [design](documentation/DESIGN.md), [architecture](documentation/ARCHITECTURE.md), [workflow](documentation/WORKFLOW.md), [deployment](documentation/DEPLOYMENT.md), [skill](documentation/SKILL.md) |
-| `AGENTS.md` | Repository conventions and engineering guardrails |
+```text
+NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
+├── backend/                              # FastAPI + YOLO26s AI inference server
+│   ├── app/
+│   │   ├── main.py                       # REST, WebSocket (/ws/frame) & video export API
+│   │   └── spread_tracker.py             # YOLO26s detector, IoU tracker & Optical Flow
+│   ├── models/                           # Trained weights folder (auto-downloaded on deploy)
+│   ├── training/                         # Dataset prep & YOLO26s / Faster R-CNN scripts
+│   ├── Dockerfile                        # Production container for Railway
+│   └── requirements.txt                  # Python dependencies
+├── frontend/                             # React + Vite Pop-Art web dashboard
+│   ├── public/assets/                    # NALA drone mascot, BGM audio & sunburst SVG
+│   ├── src/
+│   │   ├── components/                   # Header, ControlPanel, DroneViewport, Telemetry, 404
+│   │   ├── i18n/translations.ts          # Complete EN / ID dictionary
+│   │   ├── services/nalaApi.ts           # WebSocket & REST API client
+│   │   ├── types/nala.ts                 # Strict TypeScript interfaces
+│   │   ├── utils/soundEffects.ts         # Web Audio API Comic Pop SFX
+│   │   ├── App.tsx                       # Routing, theme, export & state orchestration
+│   │   └── index.css                     # Pop-Art styles, halftone & page transitions
+│   └── vercel.json                       # SPA rewrite rules for Vercel
+├── documentation/                        # Project docs & visual guides
+│   ├── Manual Book - NALA.pdf            # Official 16-page Vintage Comic Manual Book (ID)
+│   ├── MANUAL_BOOK.md                    # Markdown version of the User Manual Book
+│   ├── screenshots/dashboard.png         # HD Retina dashboard preview
+│   ├── ARCHITECTURE.md                   # System architecture & API contracts
+│   ├── DEPLOYMENT.md                     # Local & cloud deployment guide
+│   ├── DESIGN.md                         # Comic Pop-Art design system
+│   ├── PRD.md                            # Product requirements & scope
+│   ├── SKILL.md                          # Frontend & canvas conventions
+│   └── WORKFLOW.md                       # Development & model integration phases
+├── AGENTS.md                             # Repository engineering guardrails
+└── README.md                             # Project overview
+```
 
 © Muhammad Mirza Wirya & Nathan Valliant. All rights reserved.

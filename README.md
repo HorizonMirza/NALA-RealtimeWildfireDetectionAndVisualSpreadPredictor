@@ -1,7 +1,5 @@
 # Realtime Wildfire Detection & Visual Spread Predictor
 
-Aerial drone surveillance dashboard for real-time wildfire & smoke detection, wind vector estimation, and visual spread prediction.
-
 **Live:** [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app)  
 **API Health:** [Railway Backend](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health)  
 **Manual Book:** [User Manual (ID)](documentation/MANUAL_BOOK.md)

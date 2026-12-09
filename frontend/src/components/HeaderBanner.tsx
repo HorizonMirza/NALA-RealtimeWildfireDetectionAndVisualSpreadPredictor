@@ -52,10 +52,11 @@ export function HeaderBanner({
 
       {/* Right: 3 Matching Square Buttons — Fixed Light Colors + Pop-Art Hover Lift */}
       <div className="flex items-center justify-end gap-1 sm:gap-2">
-        {/* 1. Music Speaker / Muted Speaker Toggle (Default Muted) */}
+        {/* 1. Music Speaker / Muted Speaker Toggle (Default Muted, No Click SFX) */}
         <button
           id="toggle-music-btn"
           type="button"
+          data-no-sfx="true"
           onClick={onToggleMusic}
           title={musicEnabled ? t.musicOn : t.musicOff}
           aria-label={musicEnabled ? t.musicOn : t.musicOff}

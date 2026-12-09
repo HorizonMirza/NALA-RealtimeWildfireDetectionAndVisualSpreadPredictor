@@ -221,8 +221,31 @@ export function App() {
     };
   }, [uploadedMedia]);
 
-  const triggerSfx = useCallback(() => {
-    playUiSfx();
+  // Global Comic Pop click SFX for ALL buttons & interactive triggers, except Music toggle (data-no-sfx="true")
+  useEffect(() => {
+    const handleGlobalClickSfx = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const interactive = target?.closest('button, [role="button"], label[data-sfx="true"]');
+      if (!interactive) return;
+      if (
+        interactive.hasAttribute('disabled') ||
+        interactive.getAttribute('aria-disabled') === 'true'
+      ) {
+        return;
+      }
+      if (interactive.closest('[data-no-sfx="true"]')) return;
+      playUiSfx();
+    };
+
+    document.addEventListener('click', handleGlobalClickSfx, true);
+    return () => document.removeEventListener('click', handleGlobalClickSfx, true);
+  }, []);
+
+  const handleResetSettings = useCallback(() => {
+    setConfidenceThreshold(0.25);
+    setIouThreshold(0.45);
+    setSpreadWindowFrames(30);
+    setWindAlpha(0.7);
   }, []);
 
   // Music toggle: starts/pauses TikTok BGM directly without click SFX or toast
@@ -244,28 +267,25 @@ export function App() {
     }
   }, [musicEnabled]);
 
-  // Dark/Light toggle: Locked DM1 (Smooth Color Morph) + SFX
+  // Dark/Light toggle: Locked DM1 (Smooth Color Morph)
   const handleToggleDarkMode = useCallback(() => {
-    triggerSfx();
     document.documentElement.classList.add('theme-morph-active');
     setDarkMode((prev) => !prev);
     window.setTimeout(() => {
       document.documentElement.classList.remove('theme-morph-active');
     }, 460);
-  }, [triggerSfx]);
+  }, []);
 
-  // Language toggle (ID / EN): Locked LG2 (Stamp Pop) + SFX
+  // Language toggle (ID / EN): Locked LG2 (Stamp Pop)
   const handleToggleLang = useCallback(() => {
-    triggerSfx();
     setLangAnimClass('lg-2-anim');
     window.setTimeout(() => {
       setLang((prev) => (prev === 'en' ? 'id' : 'en'));
     }, 110);
     window.setTimeout(() => setLangAnimClass(''), 360);
-  }, [triggerSfx]);
+  }, []);
 
   const handleOpenBriefing = useCallback(() => {
-    triggerSfx();
     if (bgmAudioRef.current) {
       bgmAudioRef.current.pause();
       bgmAudioRef.current.currentTime = 0;
@@ -273,7 +293,7 @@ export function App() {
     setMusicEnabled(false);
     setIsPatrolling(false);
     navigateTo('/welcome');
-  }, [navigateTo, triggerSfx]);
+  }, [navigateTo]);
 
   const handleFileSelected = useCallback(
     async (file: File) => {
@@ -433,6 +453,7 @@ export function App() {
           onSpreadWindowChange={setSpreadWindowFrames}
           windAlpha={windAlpha}
           onWindAlphaChange={setWindAlpha}
+          onResetSettings={handleResetSettings}
           className="order-2 lg:order-1"
         />
 
@@ -483,7 +504,6 @@ export function App() {
         t={t}
         isOpen={isCoverPage}
         onClose={() => navigateTo('/app')}
-        onButtonSound={triggerSfx}
       />
 
       {/* Comic Action Feedback Toast */}

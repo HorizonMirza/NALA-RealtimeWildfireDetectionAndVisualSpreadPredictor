@@ -22,6 +22,7 @@ interface ControlPanelProps {
   onSpreadWindowChange: (v: number) => void;
   windAlpha: number;
   onWindAlphaChange: (v: number) => void;
+  onResetSettings: () => void;
   className?: string;
 }
 
@@ -44,6 +45,7 @@ export function ControlPanel({
   onSpreadWindowChange,
   windAlpha,
   onWindAlphaChange,
+  onResetSettings,
   className = '',
 }: ControlPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -102,6 +104,7 @@ export function ControlPanel({
             <label
               htmlFor="drone-file-input"
               id="upload-dropzone"
+              data-sfx="true"
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDragging(true);
@@ -148,6 +151,7 @@ export function ControlPanel({
           onIouChange={onIouChange}
           onSpreadWindowChange={onSpreadWindowChange}
           onWindAlphaChange={onWindAlphaChange}
+          onResetDefaults={onResetSettings}
         />
       </div>
 

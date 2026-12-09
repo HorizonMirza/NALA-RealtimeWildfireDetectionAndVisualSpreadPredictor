@@ -3,6 +3,7 @@ import type { TranslationStrings } from '../../i18n/translations';
 
 interface Props extends DetectionParametersSlotProps {
   t?: TranslationStrings;
+  onResetDefaults?: () => void;
 }
 
 /**
@@ -18,6 +19,7 @@ export function DetectionParametersSlot({
   onIouChange,
   onSpreadWindowChange,
   onWindAlphaChange,
+  onResetDefaults,
   t,
 }: Props) {
   return (
@@ -25,9 +27,22 @@ export function DetectionParametersSlot({
       aria-label="Detection Parameters"
       className="border-[3px] border-ink-black bg-bg-paper p-2 rounded-sm flex flex-col gap-2"
     >
-      <h3 className="font-headline text-title-md uppercase tracking-wide leading-none">
-        {t?.settings ?? 'SETTINGS'}
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-headline text-title-md uppercase tracking-wide leading-none">
+          {t?.settings ?? 'SETTINGS'}
+        </h3>
+        {onResetDefaults && (
+          <button
+            id="reset-settings-btn"
+            type="button"
+            onClick={onResetDefaults}
+            title={t?.resetDefaultTooltip ?? 'Reset to default settings (0.25 / 0.45 / 30F / 0.70)'}
+            className="border-2 border-ink-black bg-bg-card hover:bg-pop-yellow text-ink-black hover:text-on-pop-yellow px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase leading-none cursor-pointer transition-colors duration-snap shadow-[2px_2px_0px_#111111] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+          >
+            {t?.resetDefault ?? 'DEFAULT'}
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-3 bg-bg-card border-2 border-ink-black p-2.5">
         {/* 1. Confidence Threshold */}

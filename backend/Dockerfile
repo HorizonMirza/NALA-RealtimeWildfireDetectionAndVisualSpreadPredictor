@@ -32,7 +32,7 @@ RUN mkdir -p /app/models /app/outputs && \
 ENV MODEL_WEIGHTS_PATH=/app/models/yolo26s_best.pt \
     CORS_ORIGINS=*
 
-# Hugging Face Spaces listens on port 7860
+# Supports Railway/Render dynamic $PORT and defaults to 7860
 EXPOSE 7860
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7860"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

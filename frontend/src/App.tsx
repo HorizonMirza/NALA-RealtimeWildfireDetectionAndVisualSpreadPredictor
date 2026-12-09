@@ -5,7 +5,6 @@ import { DroneViewport, type DroneViewportHandle } from './components/DroneViewp
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { MissionBriefingModal } from './components/MissionBriefingModal';
 import { NotFoundPage } from './components/NotFoundPage';
-import { ComicToast } from './components/ComicToast';
 import { TRANSLATIONS, type Language } from './i18n/translations';
 import { playUiSfx } from './utils/soundEffects';
 import {
@@ -80,9 +79,7 @@ export function App() {
   });
 
   const [isExportingVideo, setIsExportingVideo] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const viewportRef = useRef<DroneViewportHandle | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const liveSocketRef = useRef<LiveFrameSocketHandle | null>(null);
 
@@ -148,12 +145,6 @@ export function App() {
   useEffect(() => {
     window.localStorage.setItem('nala_lang', lang);
   }, [lang]);
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
-  }, []);
 
   const isOfflineVideoActive = feedMode === 'offline' && uploadedMedia?.type === 'video';
   const shouldStreamLiveFrames = isPatrolling || isOfflineVideoActive;
@@ -359,7 +350,6 @@ export function App() {
         setExpandingHotspots(0);
         setTotalEvents(0);
         setHasTrackedVideo(false);
-        showToast(`${t.toastLiveTracking}: ${file.name.toUpperCase()}`);
         return;
       }
 
@@ -400,13 +390,11 @@ export function App() {
           setWind(result.wind);
         }
         setHasTrackedVideo(Boolean(result.hasTrackedVideo));
-        showToast(result.message);
       } catch (err) {
         console.error(err);
-        showToast(t.toastUploadFailed);
       }
     },
-    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha, t, showToast]
+    [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha]
   );
 
   const handleTogglePatrol = useCallback(() => {
@@ -421,7 +409,6 @@ export function App() {
 
   const handleDownloadVideo = useCallback(async () => {
     if (feedMode === 'offline' && !uploadedMedia) {
-      showToast(lang === 'id' ? 'UNGGAH FOTO ATAU VIDEO TERLEBIH DAHULU' : 'UPLOAD A PHOTO OR VIDEO FIRST');
       return;
     }
 
@@ -429,11 +416,6 @@ export function App() {
     try {
       // 1. Uploaded VIDEO in Live FastAPI Mode -> Render FULL duration with YOLO26s + Optical Flow
       if (!nalaConfig.useMock && uploadedMedia?.type === 'video') {
-        showToast(
-          lang === 'id'
-            ? 'MEMPROSES SELURUH DURASI VIDEO + ANALISA...'
-            : 'RENDERING FULL VIDEO DURATION + ANALYSIS...'
-        );
         const blob = await exportBackendAnnotatedVideo(uploadedMedia.file, {
           conf: confidenceThreshold,
           iou: iouThreshold,
@@ -442,25 +424,17 @@ export function App() {
         });
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
-        showToast(`${t.toastSaved} ${filename}`);
       } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
         const blob = await fetchBackendTrackedVideo();
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
-        showToast(`${t.toastSaved} ${filename}`);
       } else if (viewportRef.current) {
         // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
         //    or Mock Mode Video -> Full duration WebM
-        const format = await viewportRef.current.exportAnnotatedMedia();
-        showToast(
-          format === 'webm'
-            ? `${t.toastSaved} ${formatNalaFilename('webm')}`
-            : `${t.toastSaved} ${formatNalaFilename('png')}`
-        );
+        await viewportRef.current.exportAnnotatedMedia();
       }
     } catch (err) {
       console.error(err);
-      showToast(t.toastSaveFailed);
     } finally {
       setIsExportingVideo(false);
     }
@@ -472,28 +446,20 @@ export function App() {
     iouThreshold,
     spreadWindowFrames,
     windAlpha,
-    lang,
-    t,
-    showToast,
   ]);
 
   const handleDownloadLog = useCallback(async () => {
     try {
       await downloadTelemetryLogCsv(logs);
-      showToast(`${logs.length} ${t.toastExportedRows}`);
     } catch (err) {
       console.error(err);
-      showToast(t.toastExportFailed);
     }
-  }, [logs, t, showToast]);
+  }, [logs]);
 
-  const handleWebcamError = useCallback(
-    (reason: string) => {
-      setIsPatrolling(false);
-      showToast(reason.toUpperCase());
-    },
-    [showToast]
-  );
+  const handleWebcamError = useCallback((reason: string) => {
+    console.warn('[NALA Webcam]', reason);
+    setIsPatrolling(false);
+  }, []);
 
   if (isNotFoundPage) {
     return <NotFoundPage t={t} onGoHome={() => navigateTo('/welcome')} />;
@@ -591,9 +557,6 @@ export function App() {
         isOpen={isCoverPage}
         onClose={() => navigateTo('/app')}
       />
-
-      {/* Comic Action Feedback Toast */}
-      <ComicToast message={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

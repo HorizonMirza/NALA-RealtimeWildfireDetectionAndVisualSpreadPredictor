@@ -62,7 +62,6 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   │   ├── components/
 │   │   │   ├── slots/
 │   │   │   │   └── DetectionParametersSlot.tsx
-│   │   │   ├── ComicToast.tsx
 │   │   │   ├── ControlPanel.tsx
 │   │   │   ├── DroneViewport.tsx
 │   │   │   ├── HeaderBanner.tsx

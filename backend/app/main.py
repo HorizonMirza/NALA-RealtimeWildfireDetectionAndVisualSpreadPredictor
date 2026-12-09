@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from app.spread_tracker import (
     classify_wind_strength,
+    draw_risk_cone,
     estimate_smoke_wind,
     process_video_with_spread,
 )
@@ -344,6 +345,200 @@ async def detect_upload(
     finally:
         if os.path.exists(tmp_video_path):
             os.remove(tmp_video_path)
+
+
+def _render_full_annotated_video(
+    video_path: str,
+    output_video_path: str,
+    conf: float,
+    iou: float,
+    window_frames: int,
+    alpha: float,
+) -> int:
+    """
+    Processes 100% of the uploaded video duration with YOLO26s + isolated IoU tracking
+    + Farneback Optical Flow + spread risk cones and writes an annotated MP4.
+    """
+    model = get_model()
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        raise RuntimeError("Could not open uploaded video for export.")
+
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+    if fps <= 1.0 or fps > 120.0:
+        fps = 25.0
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 640
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 360
+
+    Path(output_video_path).parent.mkdir(parents=True, exist_ok=True)
+    writer = cv2.VideoWriter(output_video_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+
+    fire_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=max(5, window_frames)))
+    wind_history: deque = deque(maxlen=15)
+    prev_tracks: Dict[int, tuple] = {}
+    next_track_id = 1
+    prev_gray = None
+    frame_count = 0
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                break
+
+            curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            results = model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
+
+            smoke_boxes = []
+            frame_dets = []
+            curr_tracks: Dict[int, tuple] = {}
+            used_prev_ids = set()
+
+            if results and results[0].boxes is not None and len(results[0].boxes) > 0:
+                boxes = results[0].boxes
+                xyxy_list = boxes.xyxy.cpu().numpy()
+                xywh_list = boxes.xywh.cpu().numpy()
+                confs = boxes.conf.cpu().numpy()
+                clss = boxes.cls.int().cpu().tolist()
+
+                for xyxy, xywh, score, cls_id in zip(xyxy_list, xywh_list, confs, clss):
+                    x1, y1, x2, y2 = map(int, xyxy)
+                    cls_type = normalize_class(str(model.names[cls_id]))
+                    if cls_type == "smoke":
+                        smoke_boxes.append((x1, y1, x2, y2))
+
+                    box_tuple = (float(x1), float(y1), float(x2), float(y2))
+                    best_tid = None
+                    best_iou = 0.20
+                    for prev_tid, prev_box in prev_tracks.items():
+                        if prev_tid in used_prev_ids:
+                            continue
+                        ov = _box_iou(box_tuple, prev_box)
+                        if ov > best_iou:
+                            best_iou = ov
+                            best_tid = prev_tid
+
+                    if best_tid is not None:
+                        track_id = best_tid
+                        used_prev_ids.add(best_tid)
+                    else:
+                        track_id = next_track_id
+                        next_track_id += 1
+                    curr_tracks[track_id] = box_tuple
+                    frame_dets.append((cls_type, (x1, y1, x2, y2), xywh, float(score), track_id))
+
+            prev_tracks = curr_tracks
+
+            # Farneback Optical Flow Wind Estimation
+            wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
+            if wind_vec is not None:
+                wind_history.append(wind_vec)
+
+            wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
+            wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
+            wind_info = vector_to_wind(wind_vx, wind_vy)
+
+            # Draw detections + Pop-Art heatmap fill + Spread Risk Cone
+            for cls_type, (x1, y1, x2, y2), (xc, yc, bw, bh), score, track_id in frame_dets:
+                is_fire = cls_type == "fire"
+                box_bgr = (41, 56, 217) if is_fire else (21, 204, 250)
+                text_bgr = (255, 255, 255) if is_fire else (17, 17, 17)
+                status = "HOTSPOT" if is_fire else "SMOKE"
+
+                # Soft heatmap tint inside box
+                overlay = frame.copy()
+                cv2.rectangle(overlay, (x1, y1), (x2, y2), box_bgr, -1)
+                cv2.addWeighted(overlay, 0.18, frame, 0.82, 0, frame)
+
+                if is_fire:
+                    area = float(bw * bh)
+                    hist = fire_history[track_id]
+                    hist.append((float(xc), float(yc), area))
+                    if len(hist) >= min(window_frames, 5):
+                        x0, y0, a0 = hist[0]
+                        v_fire_x = (float(xc) - x0) / max(len(hist), 1)
+                        v_fire_y = (float(yc) - y0) / max(len(hist), 1)
+                        growth = ((area - a0) / max(a0, 1.0)) * 100.0
+                        if growth > 5.0:
+                            status = "EXPANDING"
+                        if wind_vx is not None and wind_vy is not None:
+                            vx_s = alpha * wind_vx + (1.0 - alpha) * v_fire_x
+                            vy_s = alpha * wind_vy + (1.0 - alpha) * v_fire_y
+                        else:
+                            vx_s, vy_s = v_fire_x, v_fire_y
+                        if math.hypot(vx_s, vy_s) > 0.05:
+                            spread_rad = math.atan2(vy_s, vx_s)
+                            cone_len = min(max(55.0, max(bw, bh) * 0.9), 200.0)
+                            draw_risk_cone(frame, (xc, yc), spread_rad, cone_len)
+
+                # Double ink border + label pill
+                cv2.rectangle(frame, (x1, y1), (x2, y2), (17, 17, 17), 4)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), box_bgr, 2)
+                tag_txt = f"ID:{track_id:02d} {cls_type.upper()} [{int(score * 100)}%] {status}"
+                (tw, th), _ = cv2.getTextSize(tag_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.52, 2)
+                ty = max(th + 8, y1 - 4)
+                cv2.rectangle(frame, (x1, ty - th - 8), (x1 + tw + 12, ty + 2), box_bgr, -1)
+                cv2.rectangle(frame, (x1, ty - th - 8), (x1 + tw + 12, ty + 2), (17, 17, 17), 2)
+                cv2.putText(frame, tag_txt, (x1 + 6, ty - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.52, text_bgr, 2)
+
+            # Top-left HUD Wind Banner
+            hud_txt = (
+                f"NALA // WIND: {wind_info['directionLabel']} {wind_info['speedKmh']} KM/H ({wind_info['spreadRisk']})"
+                if wind_info["known"]
+                else "NALA // ANALYZING WIND FLOW..."
+            )
+            (hw, hh), _ = cv2.getTextSize(hud_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.58, 2)
+            cv2.rectangle(frame, (14, 14), (14 + hw + 18, 14 + hh + 16), (232, 245, 250), -1)
+            cv2.rectangle(frame, (14, 14), (14 + hw + 18, 14 + hh + 16), (17, 17, 17), 2)
+            cv2.putText(frame, hud_txt, (23, 14 + hh + 8), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (17, 17, 17), 2)
+
+            writer.write(frame)
+            prev_gray = curr_gray
+            frame_count += 1
+    finally:
+        cap.release()
+        writer.release()
+
+    return frame_count
+
+
+@app.post("/api/export/annotated-video")
+async def export_full_annotated_video(
+    file: UploadFile = File(...),
+    conf: float = Form(0.25),
+    iou: float = Form(0.45),
+    window_frames: int = Form(30),
+    alpha: float = Form(0.70),
+):
+    """Processes the full duration of the uploaded video and returns the annotated MP4."""
+    raw_bytes = await file.read()
+    suffix = Path(file.filename or "upload.mp4").suffix or ".mp4"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(raw_bytes)
+        tmp_video_path = tmp.name
+
+    try:
+        await asyncio.to_thread(
+            _render_full_annotated_video,
+            tmp_video_path,
+            str(LAST_TRACKED_VIDEO),
+            conf,
+            iou,
+            window_frames,
+            alpha,
+        )
+    finally:
+        if os.path.exists(tmp_video_path):
+            os.remove(tmp_video_path)
+
+    if not LAST_TRACKED_VIDEO.exists():
+        raise HTTPException(status_code=500, detail="Failed to render annotated video.")
+
+    return FileResponse(
+        path=str(LAST_TRACKED_VIDEO),
+        media_type="video/mp4",
+        filename="nala-result.mp4",
+    )
 
 
 @app.get("/api/export/video")

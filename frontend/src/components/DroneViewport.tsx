@@ -7,7 +7,7 @@ import type {
   UploadedMedia,
   WindVector,
 } from '../types/nala';
-import { triggerBrowserDownload } from '../services/nalaApi';
+import { formatNalaFilename, triggerBrowserDownload } from '../services/nalaApi';
 import type { TranslationStrings } from '../i18n/translations';
 
 export interface DroneViewportHandle {
@@ -334,8 +334,24 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
     useImperativeHandle(ref, () => ({
       exportAnnotatedMedia: async () => {
-        const width = 960;
-        const height = 540;
+        const isPhoto = feedMode === 'offline' && uploadedMedia?.type === 'image';
+        const isVideo = feedMode === 'offline' && uploadedMedia?.type === 'video';
+
+        let width = 960;
+        let height = 540;
+
+        if (isPhoto && imgRef.current && imgRef.current.naturalWidth > 0 && imgRef.current.naturalHeight > 0) {
+          const maxW = 1920;
+          const scale = Math.min(1, maxW / imgRef.current.naturalWidth);
+          width = Math.max(320, Math.round(imgRef.current.naturalWidth * scale));
+          height = Math.max(180, Math.round(imgRef.current.naturalHeight * scale));
+        } else if (isVideo && videoRef.current && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+          const maxW = 1280;
+          const scale = Math.min(1, maxW / videoRef.current.videoWidth);
+          width = Math.max(320, Math.round(videoRef.current.videoWidth * scale));
+          height = Math.max(180, Math.round(videoRef.current.videoHeight * scale));
+        }
+
         const exportCanvas = document.createElement('canvas');
         exportCanvas.width = width;
         exportCanvas.height = height;
@@ -348,7 +364,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
           if (feedMode === 'live' && webcamActive && webcamVideoRef.current) {
             ctx.drawImage(webcamVideoRef.current, 0, 0, width, height);
-          } else if (feedMode === 'offline' && uploadedMedia?.type === 'video' && videoRef.current) {
+          } else if (isVideo && videoRef.current) {
             ctx.drawImage(videoRef.current, 0, 0, width, height);
           } else if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
             ctx.drawImage(imgRef.current, 0, 0, width, height);
@@ -373,6 +389,17 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
         drawFrame();
 
+        // Photos ALWAYS export directly as high-res PNG with Nala timestamp filename
+        if (isPhoto) {
+          const blob = await new Promise<Blob | null>((resolve) =>
+            exportCanvas.toBlob(resolve, 'image/png')
+          );
+          if (!blob) throw new Error('Photo export failed');
+          triggerBrowserDownload(blob, formatNalaFilename('png'));
+          return 'png';
+        }
+
+        // Video / Live fallback: record FULL duration in WebM with Nala timestamp filename
         if (typeof MediaRecorder !== 'undefined' && typeof exportCanvas.captureStream === 'function') {
           const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
             ? 'video/webm;codecs=vp9'
@@ -389,19 +416,54 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               recorder.ondataavailable = (e) => {
                 if (e.data.size > 0) chunks.push(e.data);
               };
-              recorder.onerror = () => reject(new Error('MediaRecorder failed'));
+
+              let rafId = 0;
+              const videoEl = isVideo ? videoRef.current : null;
+              const prevLoop = videoEl?.loop ?? true;
+
+              const cleanup = () => {
+                window.cancelAnimationFrame(rafId);
+                if (videoEl) {
+                  videoEl.loop = prevLoop;
+                  videoEl.removeEventListener('ended', handleEnded);
+                }
+              };
+
+              const handleEnded = () => {
+                if (recorder.state !== 'inactive') recorder.stop();
+              };
+
+              recorder.onerror = () => {
+                cleanup();
+                reject(new Error('MediaRecorder failed'));
+              };
               recorder.onstop = () => {
+                cleanup();
                 const blob = new Blob(chunks, { type: mimeType });
-                triggerBrowserDownload(blob, `nala-tracked-patrol-${Date.now()}.webm`);
+                triggerBrowserDownload(blob, formatNalaFilename('webm'));
                 resolve('webm');
               };
 
+              const tick = () => {
+                drawFrame();
+                if (recorder.state === 'recording') {
+                  rafId = window.requestAnimationFrame(tick);
+                }
+              };
+
               recorder.start();
-              const frameInterval = window.setInterval(drawFrame, 42);
-              window.setTimeout(() => {
-                window.clearInterval(frameInterval);
-                if (recorder.state !== 'inactive') recorder.stop();
-              }, 2400);
+              rafId = window.requestAnimationFrame(tick);
+
+              if (videoEl) {
+                videoEl.loop = false;
+                videoEl.currentTime = 0;
+                videoEl.addEventListener('ended', handleEnded);
+                videoEl.play().catch(() => {
+                  window.setTimeout(handleEnded, 3000);
+                });
+              } else {
+                window.setTimeout(handleEnded, 3000);
+              }
             });
           }
         }
@@ -410,7 +472,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           exportCanvas.toBlob(resolve, 'image/png')
         );
         if (!blob) throw new Error('Snapshot export failed');
-        triggerBrowserDownload(blob, `nala-tracked-frame-${Date.now()}.png`);
+        triggerBrowserDownload(blob, formatNalaFilename('png'));
         return 'png';
       },
     }));

@@ -13,7 +13,9 @@ import {
   INITIAL_LOGS,
   INITIAL_WIND,
   downloadTelemetryLogCsv,
+  exportBackendAnnotatedVideo,
   fetchBackendTrackedVideo,
+  formatNalaFilename,
   nalaConfig,
   openLiveFrameInferenceSocket,
   subscribeTelemetryStream,
@@ -371,25 +373,61 @@ export function App() {
   }, []);
 
   const handleDownloadVideo = useCallback(async () => {
+    if (feedMode === 'offline' && !uploadedMedia) {
+      showToast(lang === 'id' ? 'UNGGAH FOTO ATAU VIDEO TERLEBIH DAHULU' : 'UPLOAD A PHOTO OR VIDEO FIRST');
+      return;
+    }
+
     setIsExportingVideo(true);
     try {
-      if (!nalaConfig.useMock && hasTrackedVideo) {
+      // 1. Uploaded VIDEO in Live FastAPI Mode -> Render FULL duration with YOLO26s + Optical Flow
+      if (!nalaConfig.useMock && uploadedMedia?.type === 'video') {
+        showToast(
+          lang === 'id'
+            ? 'MEMPROSES SELURUH DURASI VIDEO + ANALISA...'
+            : 'RENDERING FULL VIDEO DURATION + ANALYSIS...'
+        );
+        const blob = await exportBackendAnnotatedVideo(uploadedMedia.file, {
+          conf: confidenceThreshold,
+          iou: iouThreshold,
+          windowFrames: spreadWindowFrames,
+          alpha: windAlpha,
+        });
+        const filename = formatNalaFilename('mp4');
+        triggerBrowserDownload(blob, filename);
+        showToast(`SAVED ${filename}`);
+      } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
         const blob = await fetchBackendTrackedVideo();
-        triggerBrowserDownload(blob, `nala-tracked-video-${Date.now()}.mp4`);
-        showToast('TRACKED VIDEO DOWNLOADED FROM FASTAPI!');
+        const filename = formatNalaFilename('mp4');
+        triggerBrowserDownload(blob, filename);
+        showToast(`SAVED ${filename}`);
       } else if (viewportRef.current) {
+        // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
+        //    or Mock Mode Video -> Full duration WebM
         const format = await viewportRef.current.exportAnnotatedMedia();
         showToast(
-          format === 'webm' ? 'TRACKED WEBM CLIP EXPORTED!' : 'ANNOTATED PNG SNAPSHOT EXPORTED!'
+          format === 'webm'
+            ? `SAVED ${formatNalaFilename('webm')}`
+            : `SAVED ${formatNalaFilename('png')}`
         );
       }
     } catch (err) {
       console.error(err);
-      showToast('VIDEO EXPORT FAILED');
+      showToast('SAVE RESULT FAILED');
     } finally {
       setIsExportingVideo(false);
     }
-  }, [hasTrackedVideo, showToast]);
+  }, [
+    feedMode,
+    uploadedMedia,
+    hasTrackedVideo,
+    confidenceThreshold,
+    iouThreshold,
+    spreadWindowFrames,
+    windAlpha,
+    lang,
+    showToast,
+  ]);
 
   const handleDownloadLog = useCallback(async () => {
     try {

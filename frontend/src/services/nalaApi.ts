@@ -408,7 +408,7 @@ const MONTH_NAMES = [
   'December',
 ];
 
-function formatNalaFilename(ext: string): string {
+export function formatNalaFilename(ext: string): string {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
@@ -457,6 +457,32 @@ export async function fetchBackendTrackedVideo(): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}/api/export/video`);
   if (!response.ok) {
     throw new Error(`Backend video export failed (${response.status})`);
+  }
+  return response.blob();
+}
+
+/**
+ * Sends the uploaded video + current 4 slider parameters to FastAPI
+ * to render the ENTIRE duration with YOLO26s + Farneback Optical Flow analysis.
+ */
+export async function exportBackendAnnotatedVideo(
+  file: File,
+  params: InferenceParams
+): Promise<Blob> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('conf', String(params.conf));
+  formData.append('iou', String(params.iou));
+  formData.append('window_frames', String(params.windowFrames));
+  formData.append('alpha', String(params.alpha));
+
+  const response = await fetch(`${API_BASE_URL}/api/export/annotated-video`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Full video export failed (${response.status})`);
   }
   return response.blob();
 }

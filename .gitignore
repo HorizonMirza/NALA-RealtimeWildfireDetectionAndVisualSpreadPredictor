@@ -3,6 +3,7 @@ node_modules/
 frontend/dist/
 frontend/.env
 *.local
+*.tsbuildinfo
 
 # Python / Backend
 __pycache__/

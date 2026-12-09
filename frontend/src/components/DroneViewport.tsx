@@ -505,7 +505,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               /* CS4: Sunburst Action Card Standby */
               <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#FAF5E8]">
                 <img
-                  src="/demo-bg/bg-1.svg"
+                  src="/assets/sunburst-bg.svg"
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"

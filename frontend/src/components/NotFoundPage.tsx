@@ -14,7 +14,7 @@ export function NotFoundPage({ onGoHome, t }: NotFoundPageProps) {
     <div className="force-light-modal fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-[#FAF5E8]">
       {/* Full-Screen Pop-Art Sunburst Background */}
       <img
-        src="/demo-bg/bg-1.svg"
+        src="/assets/sunburst-bg.svg"
         alt=""
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 w-screen h-screen object-cover select-none"

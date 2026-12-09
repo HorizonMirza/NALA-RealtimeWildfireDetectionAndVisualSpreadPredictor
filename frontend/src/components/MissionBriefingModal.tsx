@@ -58,7 +58,7 @@ export function MissionBriefingModal({
     >
       {/* Full-Screen Pop-Art Sunburst Background (Edge-to-Edge) */}
       <img
-        src="/demo-bg/bg-1.svg"
+        src="/assets/sunburst-bg.svg"
         alt=""
         aria-hidden="true"
         className={`pointer-events-none fixed inset-0 w-screen h-screen object-cover select-none ${

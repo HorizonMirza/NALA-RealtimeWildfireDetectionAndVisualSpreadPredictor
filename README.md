@@ -2,9 +2,30 @@
 
 **Live:** [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app)  
 **API Health:** [Railway Backend](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health)  
-**Manual Book:** [Download Manual Book (PDF)](https://raw.githubusercontent.com/HorizonMirza/NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/main/documentation/Manual%20Book%20-%20NALA.pdf)
+**Manual Book:** [Download PDF](https://raw.githubusercontent.com/HorizonMirza/NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/main/documentation/Manual%20Book%20-%20NALA.pdf)
 
-![Dashboard of nala-wildfire.vercel.app: Classic American Comic Book Pop-Art interface for wildfire detection and spread prediction](documentation/screenshots/dashboard.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="documentation/screenshots/welcome.png" alt="NALA Welcome Screen" width="100%" /><br />
+      <sub><b>Welcome Screen</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="documentation/screenshots/dashboard.png" alt="NALA Live Stream Dashboard" width="100%" /><br />
+      <sub><b>Live Stream Dashboard</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="documentation/screenshots/detection.png" alt="NALA Fire & Spread Detection" width="100%" /><br />
+      <sub><b>Wildfire &amp; Spread Detection</b></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="documentation/screenshots/notfound.png" alt="NALA 404 Comic Page" width="100%" /><br />
+      <sub><b>404 Comic Page</b></sub>
+    </td>
+  </tr>
+</table>
 
 ## Modules
 
@@ -54,7 +75,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 ├── documentation/                        # Project docs & visual guides
 │   ├── Manual Book - NALA.pdf            # Official 16-page Vintage Comic Manual Book (ID)
 │   ├── MANUAL_BOOK.md                    # Markdown version of the User Manual Book
-│   ├── screenshots/dashboard.png         # HD Retina dashboard preview
+│   ├── screenshots/                      # HD Retina previews (welcome, dashboard, detection, 404)
 │   ├── ARCHITECTURE.md                   # System architecture & API contracts
 │   ├── DEPLOYMENT.md                     # Local & cloud deployment guide
 │   ├── DESIGN.md                         # Comic Pop-Art design system

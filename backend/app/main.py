@@ -8,6 +8,7 @@ import os
 import tempfile
 import time
 import urllib.request
+import uuid
 from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
@@ -372,6 +373,7 @@ def _render_full_annotated_video(
     iou: float,
     window_frames: int,
     alpha: float,
+    progress_cb=None,
 ) -> int:
     """
     Processes 100% of the uploaded video duration with YOLO26s + isolated IoU tracking
@@ -385,6 +387,7 @@ def _render_full_annotated_video(
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     if fps <= 1.0 or fps > 120.0:
         fps = 25.0
+    total_frames = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1)
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 640
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 360
 
@@ -524,11 +527,113 @@ def _render_full_annotated_video(
 
             writer.write(frame)
             frame_count += 1
+            if progress_cb is not None and (frame_count % 5 == 0 or frame_count == total_frames):
+                pct = min(99, max(1, int((frame_count / total_frames) * 99)))
+                progress_cb(pct)
     finally:
         cap.release()
         writer.release()
 
+    if progress_cb is not None:
+        progress_cb(100)
     return frame_count
+
+
+EXPORT_JOBS: Dict[str, Dict[str, Any]] = {}
+
+
+def _run_export_job(
+    job_id: str,
+    tmp_video_path: str,
+    out_video_path: str,
+    conf: float,
+    iou: float,
+    window_frames: int,
+    alpha: float,
+):
+    def on_progress(pct: int):
+        if job_id in EXPORT_JOBS:
+            EXPORT_JOBS[job_id]["progress"] = pct
+
+    try:
+        _render_full_annotated_video(
+            tmp_video_path,
+            out_video_path,
+            conf,
+            iou,
+            window_frames,
+            alpha,
+            progress_cb=on_progress,
+        )
+        EXPORT_JOBS[job_id]["progress"] = 100
+        EXPORT_JOBS[job_id]["status"] = "done"
+    except Exception as exc:
+        EXPORT_JOBS[job_id]["status"] = "error"
+        EXPORT_JOBS[job_id]["error"] = str(exc)
+    finally:
+        if os.path.exists(tmp_video_path):
+            os.remove(tmp_video_path)
+
+
+@app.post("/api/export/annotated-video/start")
+async def start_annotated_video_export(
+    file: UploadFile = File(...),
+    conf: float = Form(0.25),
+    iou: float = Form(0.45),
+    window_frames: int = Form(30),
+    alpha: float = Form(0.70),
+):
+    raw_bytes = await file.read()
+    suffix = Path(file.filename or "upload.mp4").suffix or ".mp4"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(raw_bytes)
+        tmp_video_path = tmp.name
+
+    job_id = uuid.uuid4().hex[:12]
+    out_path = str(OUTPUTS_DIR / f"export_{job_id}.mp4")
+    EXPORT_JOBS[job_id] = {
+        "status": "processing",
+        "progress": 2,
+        "path": out_path,
+        "error": None,
+    }
+    asyncio.create_task(
+        asyncio.to_thread(
+            _run_export_job,
+            job_id,
+            tmp_video_path,
+            out_path,
+            conf,
+            iou,
+            window_frames,
+            alpha,
+        )
+    )
+    return {"jobId": job_id}
+
+
+@app.get("/api/export/annotated-video/status/{job_id}")
+async def get_annotated_video_export_status(job_id: str):
+    job = EXPORT_JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Export job not found.")
+    return {
+        "status": job["status"],
+        "progress": job["progress"],
+        "error": job["error"],
+    }
+
+
+@app.get("/api/export/annotated-video/download/{job_id}")
+async def download_annotated_video_export(job_id: str):
+    job = EXPORT_JOBS.get(job_id)
+    if not job or job["status"] != "done" or not os.path.exists(job["path"]):
+        raise HTTPException(status_code=404, detail="Exported video not ready.")
+    return FileResponse(
+        path=job["path"],
+        media_type="video/mp4",
+        filename="nala-result.mp4",
+    )
 
 
 @app.post("/api/export/annotated-video")

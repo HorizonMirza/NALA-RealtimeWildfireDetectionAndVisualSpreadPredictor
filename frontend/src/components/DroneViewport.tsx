@@ -234,6 +234,8 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
     const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
+    const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+    const [isMirrored, setIsMirrored] = useState<boolean>(false);
     const [mediaDimsVersion, setMediaDimsVersion] = useState(0);
     const webcamActive = feedMode === 'live' && webcamEnabled && webcamStream !== null;
 
@@ -248,13 +250,23 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           return;
         }
         navigator.mediaDevices
-          .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+          .getUserMedia({
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          })
           .then((stream) => {
             if (cancelled) {
               stream.getTracks().forEach((t) => t.stop());
               return;
             }
             activeStream = stream;
+            const trackFacing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+            // Mirror front camera ('user') and desktop webcams (undefined); keep rear camera ('environment') unmirrored
+            setIsMirrored(trackFacing !== 'environment');
             setWebcamStream(stream);
           })
           .catch(() => {
@@ -273,7 +285,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           activeStream.getTracks().forEach((t) => t.stop());
         }
       };
-    }, [feedMode, webcamEnabled, onWebcamError]);
+    }, [feedMode, webcamEnabled, facingMode, onWebcamError, t]);
 
     useEffect(() => {
       const videoEl = webcamVideoRef.current;
@@ -310,7 +322,15 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           captureCanvas.width = targetW;
           captureCanvas.height = targetH;
         }
-        ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+        if (activeSource === 'webcam' && isMirrored) {
+          ctx.save();
+          ctx.translate(targetW, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+          ctx.restore();
+        } else {
+          ctx.drawImage(videoEl, 0, 0, targetW, targetH);
+        }
         const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.72);
         onWebcamFrame(dataUrl);
       };
@@ -337,7 +357,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           videoEl.removeEventListener('play', sendCurrentFrame);
         }
       };
-    }, [webcamActive, showingUploadedVideo, uploadedMedia?.url, onWebcamFrame]);
+    }, [webcamActive, isMirrored, showingUploadedVideo, uploadedMedia?.url, onWebcamFrame]);
 
     useEffect(() => {
       const container = containerRef.current;
@@ -558,7 +578,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 muted
                 playsInline
                 onLoadedMetadata={() => setMediaDimsVersion((v) => v + 1)}
-                className="w-full h-full object-cover block"
+                className={`w-full h-full object-cover block ${isMirrored ? '-scale-x-100' : ''}`}
               />
             ) : (
               /* CS4: Sunburst Action Card Standby */
@@ -618,6 +638,23 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               onLoad={() => setMediaDimsVersion((v) => v + 1)}
               className="w-full h-full object-cover block select-none"
             />
+          )}
+
+          {/* Mobile & Tablet Front/Back Camera Switch Button (hidden on desktop lg+) */}
+          {feedMode === 'live' && webcamActive && (
+            <button
+              id="switch-camera-btn"
+              type="button"
+              onClick={() => setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))}
+              title={t?.switchCameraTooltip ?? 'Switch Front / Back Camera'}
+              aria-label={t?.switchCameraTooltip ?? 'Switch Front / Back Camera'}
+              className="lg:hidden absolute top-2.5 right-2.5 z-20 comic-badge comic-btn-press bg-[#FACC15] text-[#111111] px-2.5 py-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                flip_camera_ios
+              </span>
+              <span>{t?.switchCamera ?? 'FLIP CAMERA'}</span>
+            </button>
           )}
 
           {/* Canvas 2D BX5 Heatmap Boxes + BX3 Spread Vector Overlay */}

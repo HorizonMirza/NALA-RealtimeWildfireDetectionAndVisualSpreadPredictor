@@ -463,11 +463,13 @@ export async function fetchBackendTrackedVideo(): Promise<Blob> {
 
 /**
  * Sends the uploaded video + current 4 slider parameters to FastAPI
- * to render the ENTIRE duration with YOLO26s + Farneback Optical Flow analysis.
+ * to render the ENTIRE duration with YOLO26s + Farneback Optical Flow analysis,
+ * reporting live server-side render progress (0-100%).
  */
 export async function exportBackendAnnotatedVideo(
   file: File,
-  params: InferenceParams
+  params: InferenceParams,
+  onProgress?: (pct: number) => void
 ): Promise<Blob> {
   const formData = new FormData();
   formData.append('file', file);
@@ -476,15 +478,52 @@ export async function exportBackendAnnotatedVideo(
   formData.append('window_frames', String(params.windowFrames));
   formData.append('alpha', String(params.alpha));
 
-  const response = await fetch(`${API_BASE_URL}/api/export/annotated-video`, {
+  onProgress?.(3);
+  const startRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/start`, {
     method: 'POST',
     body: formData,
   });
 
-  if (!response.ok) {
-    throw new Error(`Full video export failed (${response.status})`);
+  if (!startRes.ok) {
+    // Fallback to direct synchronous endpoint if older backend is running
+    const fallbackRes = await fetch(`${API_BASE_URL}/api/export/annotated-video`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!fallbackRes.ok) {
+      throw new Error(`Full video export failed (${fallbackRes.status})`);
+    }
+    onProgress?.(100);
+    return fallbackRes.blob();
   }
-  return response.blob();
+
+  const { jobId } = (await startRes.json()) as { jobId: string };
+
+  while (true) {
+    await new Promise((r) => window.setTimeout(r, 450));
+    const statusRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/status/${jobId}`);
+    if (!statusRes.ok) {
+      throw new Error(`Export status check failed (${statusRes.status})`);
+    }
+    const data = (await statusRes.json()) as {
+      status: 'processing' | 'done' | 'error';
+      progress: number;
+      error?: string | null;
+    };
+    onProgress?.(Math.max(1, Math.min(99, data.progress ?? 1)));
+
+    if (data.status === 'error') {
+      throw new Error(data.error || 'Backend video rendering failed');
+    }
+    if (data.status === 'done') {
+      onProgress?.(100);
+      const dlRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/download/${jobId}`);
+      if (!dlRes.ok) {
+        throw new Error(`Export download failed (${dlRes.status})`);
+      }
+      return dlRes.blob();
+    }
+  }
 }
 
 export function triggerBrowserDownload(blob: Blob, filename: string): void {

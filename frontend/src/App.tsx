@@ -79,6 +79,7 @@ export function App() {
   });
 
   const [isExportingVideo, setIsExportingVideo] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
   const viewportRef = useRef<DroneViewportHandle | null>(null);
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
   const liveSocketRef = useRef<LiveFrameSocketHandle | null>(null);
@@ -413,30 +414,42 @@ export function App() {
     }
 
     setIsExportingVideo(true);
+    setExportProgress(5);
     try {
-      // 1. Uploaded VIDEO in Live FastAPI Mode -> Render FULL duration with YOLO26s + Optical Flow
+      // 1. Uploaded VIDEO in Live FastAPI Mode -> Render FULL duration with live progress %
       if (!nalaConfig.useMock && uploadedMedia?.type === 'video') {
-        const blob = await exportBackendAnnotatedVideo(uploadedMedia.file, {
-          conf: confidenceThreshold,
-          iou: iouThreshold,
-          windowFrames: spreadWindowFrames,
-          alpha: windAlpha,
-        });
+        const blob = await exportBackendAnnotatedVideo(
+          uploadedMedia.file,
+          {
+            conf: confidenceThreshold,
+            iou: iouThreshold,
+            windowFrames: spreadWindowFrames,
+            alpha: windAlpha,
+          },
+          (pct) => setExportProgress(pct)
+        );
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
       } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
+        setExportProgress(50);
         const blob = await fetchBackendTrackedVideo();
+        setExportProgress(100);
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
       } else if (viewportRef.current) {
         // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
         //    or Mock Mode Video -> Full duration WebM
+        setExportProgress(45);
         await viewportRef.current.exportAnnotatedMedia();
+        setExportProgress(100);
       }
     } catch (err) {
       console.error(err);
     } finally {
-      setIsExportingVideo(false);
+      window.setTimeout(() => {
+        setIsExportingVideo(false);
+        setExportProgress(0);
+      }, 350);
     }
   }, [
     feedMode,
@@ -495,6 +508,7 @@ export function App() {
           isPatrolling={isPatrolling}
           onTogglePatrol={handleTogglePatrol}
           isExportingVideo={isExportingVideo}
+          exportProgress={exportProgress}
           onDownloadVideo={handleDownloadVideo}
           onDownloadLog={handleDownloadLog}
           confidenceThreshold={confidenceThreshold}

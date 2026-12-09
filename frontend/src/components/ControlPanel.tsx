@@ -12,6 +12,7 @@ interface ControlPanelProps {
   isPatrolling: boolean;
   onTogglePatrol: () => void;
   isExportingVideo: boolean;
+  exportProgress: number;
   onDownloadVideo: () => void;
   onDownloadLog: () => void;
   confidenceThreshold: number;
@@ -35,6 +36,7 @@ export function ControlPanel({
   isPatrolling,
   onTogglePatrol,
   isExportingVideo,
+  exportProgress,
   onDownloadVideo,
   onDownloadLog,
   confidenceThreshold,
@@ -180,12 +182,36 @@ export function ControlPanel({
               type="button"
               disabled={isExportingVideo}
               onClick={onDownloadVideo}
-              className="comic-shadow w-full bg-pop-blue text-on-pop-blue py-2 px-2 font-body text-[11px] uppercase font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="relative overflow-hidden comic-shadow w-full bg-pop-blue text-on-pop-blue py-2 px-2 font-body text-[11px] uppercase font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-wait"
             >
-              <span className="material-symbols-outlined text-base shrink-0" aria-hidden="true">
-                {isExportingVideo ? 'hourglass_top' : 'download'}
-              </span>
-              <span>{isExportingVideo ? t.exporting : t.downloadTrackedVideo}</span>
+              {/* LD1: Pop-Art Striped Yellow Fill Bar while Saving */}
+              {isExportingVideo && (
+                <div
+                  className="absolute inset-y-0 left-0 border-r-2 border-[#111111] transition-all duration-150"
+                  style={{
+                    width: `${Math.max(4, Math.min(100, exportProgress))}%`,
+                    backgroundImage:
+                      'repeating-linear-gradient(-45deg, #FACC15, #FACC15 8px, #EAB308 8px, #EAB308 16px)',
+                  }}
+                />
+              )}
+              {isExportingVideo ? (
+                <span className="relative z-10 inline-flex items-center gap-1.5 bg-[#FFFFFF]/95 text-[#111111] border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums">
+                  <span className="material-symbols-outlined text-[14px] animate-spin" aria-hidden="true">
+                    progress_activity
+                  </span>
+                  <span>
+                    {t.exporting} {Math.round(exportProgress)}%
+                  </span>
+                </span>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined text-base shrink-0" aria-hidden="true">
+                    download
+                  </span>
+                  <span>{t.downloadTrackedVideo}</span>
+                </>
+              )}
             </button>
             <button
               id="download-log-btn"

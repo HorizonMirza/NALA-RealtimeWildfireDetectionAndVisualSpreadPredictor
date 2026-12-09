@@ -44,8 +44,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── slots/
-│   │   │   │   ├── DetectionParametersSlot.tsx
-│   │   │   │   └── ModelArchitectureSlot.tsx
+│   │   │   │   └── DetectionParametersSlot.tsx
 │   │   │   ├── ComicToast.tsx
 │   │   │   ├── ControlPanel.tsx
 │   │   │   ├── DroneViewport.tsx
@@ -62,10 +61,6 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   │   └── main.tsx                 # React entrypoint
 │   ├── .env.example                 # Frontend environment template
 │   └── package.json
-├── database/
-│   ├── schema.sql                   # PostgreSQL 15+ schema
-│   ├── seed.sql                     # Initial seed data
-│   └── README.md
 ├── documentation/                   # PRD, DESIGN, ARCHITECTURE, DEPLOYMENT, WORKFLOW, SKILL
 ├── AGENTS.md                        # Repository rules & conventions
 └── README.md

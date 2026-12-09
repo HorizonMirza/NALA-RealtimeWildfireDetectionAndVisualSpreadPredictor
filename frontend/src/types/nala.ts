@@ -63,15 +63,6 @@ export interface UploadedMedia {
   name: string;
 }
 
-/** Modular slot props — ready for plug-in once ML training completes */
-export interface ModelArchitectureSlotProps {
-  selectedModel?: string;
-  availableModels?: string[];
-  onSelectModel?: (modelId: string) => void;
-  weightsPath?: string;
-  onWeightsPathChange?: (path: string) => void;
-}
-
 export interface DetectionParametersSlotProps {
   confidenceThreshold?: number;
   iouThreshold?: number;

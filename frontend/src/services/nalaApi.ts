@@ -447,15 +447,15 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
       const confStr = log.confidence !== undefined ? `${Math.round(log.confidence * 100)}%` : '-';
 
       return `
-        <tr style="background-color:${rowBg};">
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">${idx + 1}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">${escapeHtml(log.timestamp)}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;">${(log.timestampSec ?? idx * 0.5).toFixed(2)}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;">${log.frameId ?? idx}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:center;">#${String(log.trackId ?? 0).padStart(2, '0')}</td>
+        <tr>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">${idx + 1}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">${escapeHtml(log.timestamp)}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;">${(log.timestampSec ?? idx * 0.5).toFixed(2)}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;">${log.frameId ?? idx}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">#${String(log.trackId ?? 0).padStart(2, '0')}</td>
           <td style="border:1px solid #111111;padding:6px 8px;text-align:center;font-weight:bold;background-color:${clsBg};color:${clsFg};">${escapeHtml(clsName)}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:right;font-weight:bold;">${confStr}</td>
-          <td style="border:1px solid #111111;padding:6px 8px;text-align:left;">${escapeHtml(log.message)}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;font-weight:bold;">${confStr}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:left;">${escapeHtml(log.message)}</td>
         </tr>`;
     })
     .join('');
@@ -468,11 +468,19 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
         <meta charset="UTF-8" />
         <style>
           body { font-family: Consolas, "Courier New", Arial, sans-serif; color: #111111; }
-          table { border-collapse: collapse; width: 100%; }
+          table { border-collapse: collapse; }
         </style>
       </head>
       <body>
         <table>
+          <col width="45" />
+          <col width="95" />
+          <col width="70" />
+          <col width="75" />
+          <col width="85" />
+          <col width="85" />
+          <col width="75" />
+          <col width="280" />
           <tr>
             <td colspan="8" style="background-color:#D93829;color:#FACC15;border:2px solid #111111;padding:10px 12px;font-size:15pt;font-weight:bold;letter-spacing:1px;">
               NALA // WILDFIRE DETECTION LOG TABLE
@@ -483,19 +491,19 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
               Exported: ${escapeHtml(exportedAt)} &nbsp;|&nbsp; Total Events: ${logs.length} &nbsp;|&nbsp; Fire: ${fireCount} &nbsp;|&nbsp; Smoke: ${smokeCount}
             </td>
           </tr>
-          <tr style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;">
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">NO</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">TIME</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">SEC</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">FRAME</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">TRACK ID</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:center;">CLASS</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:right;">CONF</th>
-            <th style="border:2px solid #111111;padding:7px 8px;text-align:left;">MESSAGE</th>
+          <tr>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">NO</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">TIME</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">SEC</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">FRAME</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">TRACK ID</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">CLASS</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">CONF</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:left;">MESSAGE</th>
           </tr>
           ${
             rowsHtml ||
-            `<tr><td colspan="8" style="border:1px solid #111111;padding:10px;text-align:center;color:#64748B;">No detection events recorded.</td></tr>`
+            `<tr><td colspan="8" style="background-color:#FFFFFF;border:1px solid #111111;padding:10px;text-align:center;color:#64748B;">No detection events recorded.</td></tr>`
           }
         </table>
       </body>

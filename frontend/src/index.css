@@ -305,10 +305,16 @@ html.dark .force-light-modal .comic-shadow {
   animation: ms1-hover-buzz 0.34s ease-in-out infinite alternate;
   filter: drop-shadow(4px 6px 0px #111111) drop-shadow(0 0 8px #FACC15);
 }
-.nala-mascot-ms1:hover .ms1-home-pill {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
 .nala-mascot-ms1.ms1-launching .nala-drone-float {
   animation: ms1-jet-launch 0.52s cubic-bezier(0.2, 0.9, 0.2, 1) forwards !important;
+}
+
+/* TR3: Diagonal Comic Curtain (/app -> /welcome) */
+@keyframes tr3-curtain-wipe {
+  0% { transform: translateX(-125%) skewX(-16deg); }
+  45% { transform: translateX(0%) skewX(-16deg); }
+  100% { transform: translateX(125%) skewX(-16deg); }
+}
+.tr3-curtain-active {
+  animation: tr3-curtain-wipe 840ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }

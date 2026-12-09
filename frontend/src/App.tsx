@@ -48,8 +48,9 @@ export function App() {
   });
   const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
 
-  // Locked transitions: DM1 (Smooth Morph) + LG2 (Stamp Pop) + SFX1 (Comic Pop)
+  // Locked transitions: DM1 (Smooth Morph) + LG2 (Stamp Pop) + SFX1 (Comic Pop) + TR3 (Comic Curtain)
   const [langAnimClass, setLangAnimClass] = useState<string>('');
+  const [showCurtainTransition, setShowCurtainTransition] = useState<boolean>(false);
 
   const [feedMode, setFeedMode] = useState<FeedMode>('live');
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMedia | null>(null);
@@ -333,7 +334,13 @@ export function App() {
     }
     setMusicEnabled(false);
     setIsPatrolling(false);
-    navigateTo('/welcome');
+    setShowCurtainTransition(true);
+    window.setTimeout(() => {
+      navigateTo('/welcome');
+    }, 360);
+    window.setTimeout(() => {
+      setShowCurtainTransition(false);
+    }, 860);
   }, [navigateTo]);
 
   const handleFileSelected = useCallback(
@@ -571,6 +578,17 @@ export function App() {
         isOpen={isCoverPage}
         onClose={() => navigateTo('/app')}
       />
+
+      {/* TR3: Diagonal Comic Curtain Transition (/app -> /welcome) */}
+      {showCurtainTransition && (
+        <div
+          aria-hidden="true"
+          className="tr3-curtain-active pointer-events-none fixed inset-y-0 -inset-x-32 z-[60] flex"
+        >
+          <div className="flex-1 bg-pop-red border-r-[6px] border-[#111111]" />
+          <div className="flex-1 bg-pop-yellow border-r-[6px] border-[#111111]" />
+        </div>
+      )}
     </div>
   );
 }

@@ -27,10 +27,10 @@ export function HeaderBanner({
   const handleMascotClick = () => {
     if (isLaunching) return;
     setIsLaunching(true);
+    onOpenBriefing();
     window.setTimeout(() => {
-      onOpenBriefing();
       setIsLaunching(false);
-    }, 480);
+    }, 850);
   };
 
   return (
@@ -51,9 +51,6 @@ export function HeaderBanner({
             alt="Nala Logo"
             className="nala-drone-float h-11 sm:h-14 lg:h-[76px] w-auto object-contain block select-none drop-shadow-[3px_5px_0px_#111111]"
           />
-          <span className="ms1-home-pill pointer-events-none hidden sm:inline-block opacity-0 translate-y-1 scale-90 transition-all duration-150 absolute left-14 lg:left-[78px] -top-1 bg-[#FFFFFF] text-[#111111] border-2 border-[#111111] shadow-[2px_2px_0px_#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap">
-            HOME!
-          </span>
         </button>
       </div>
 

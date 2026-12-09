@@ -379,6 +379,12 @@ def _render_full_annotated_video(
     next_track_id = 1
     prev_gray = None
     frame_count = 0
+    # Run YOLO26s every 2nd frame on >=24 FPS videos for ~2.5x faster full-duration CPU rendering
+    detect_stride = 2 if fps >= 24.0 else 1
+    last_frame_dets: List[Any] = []
+    last_wind_info = vector_to_wind(None, None)
+    last_wind_vx: Optional[float] = None
+    last_wind_vy: Optional[float] = None
 
     try:
         while True:
@@ -386,84 +392,90 @@ def _render_full_annotated_video(
             if not ok or frame is None:
                 break
 
-            curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            results = model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
+            if frame_count % detect_stride == 0:
+                curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                results = model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
 
-            smoke_boxes = []
-            frame_dets = []
-            curr_tracks: Dict[int, tuple] = {}
-            used_prev_ids = set()
+                smoke_boxes = []
+                frame_dets = []
+                curr_tracks: Dict[int, tuple] = {}
+                used_prev_ids = set()
 
-            if results and results[0].boxes is not None and len(results[0].boxes) > 0:
-                boxes = results[0].boxes
-                xyxy_list = boxes.xyxy.cpu().numpy()
-                xywh_list = boxes.xywh.cpu().numpy()
-                confs = boxes.conf.cpu().numpy()
-                clss = boxes.cls.int().cpu().tolist()
+                if results and results[0].boxes is not None and len(results[0].boxes) > 0:
+                    boxes = results[0].boxes
+                    xyxy_list = boxes.xyxy.cpu().numpy()
+                    xywh_list = boxes.xywh.cpu().numpy()
+                    confs = boxes.conf.cpu().numpy()
+                    clss = boxes.cls.int().cpu().tolist()
 
-                for xyxy, xywh, score, cls_id in zip(xyxy_list, xywh_list, confs, clss):
-                    x1, y1, x2, y2 = map(int, xyxy)
-                    cls_type = normalize_class(str(model.names[cls_id]))
-                    if cls_type == "smoke":
-                        smoke_boxes.append((x1, y1, x2, y2))
+                    for xyxy, xywh, score, cls_id in zip(xyxy_list, xywh_list, confs, clss):
+                        x1, y1, x2, y2 = map(int, xyxy)
+                        cls_type = normalize_class(str(model.names[cls_id]))
+                        if cls_type == "smoke":
+                            smoke_boxes.append((x1, y1, x2, y2))
 
-                    box_tuple = (float(x1), float(y1), float(x2), float(y2))
-                    best_tid = None
-                    best_iou = 0.20
-                    for prev_tid, prev_box in prev_tracks.items():
-                        if prev_tid in used_prev_ids:
-                            continue
-                        ov = _box_iou(box_tuple, prev_box)
-                        if ov > best_iou:
-                            best_iou = ov
-                            best_tid = prev_tid
+                        box_tuple = (float(x1), float(y1), float(x2), float(y2))
+                        best_tid = None
+                        best_iou = 0.20
+                        for prev_tid, prev_box in prev_tracks.items():
+                            if prev_tid in used_prev_ids:
+                                continue
+                            ov = _box_iou(box_tuple, prev_box)
+                            if ov > best_iou:
+                                best_iou = ov
+                                best_tid = prev_tid
 
-                    if best_tid is not None:
-                        track_id = best_tid
-                        used_prev_ids.add(best_tid)
-                    else:
-                        track_id = next_track_id
-                        next_track_id += 1
-                    curr_tracks[track_id] = box_tuple
-                    frame_dets.append((cls_type, (x1, y1, x2, y2), xywh, float(score), track_id))
+                        if best_tid is not None:
+                            track_id = best_tid
+                            used_prev_ids.add(best_tid)
+                        else:
+                            track_id = next_track_id
+                            next_track_id += 1
+                        curr_tracks[track_id] = box_tuple
+                        frame_dets.append((cls_type, (x1, y1, x2, y2), xywh, float(score), track_id))
 
-            prev_tracks = curr_tracks
+                prev_tracks = curr_tracks
 
-            # Farneback Optical Flow Wind Estimation
-            wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
-            if wind_vec is not None:
-                wind_history.append(wind_vec)
+                # Farneback Optical Flow Wind Estimation
+                wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
+                if wind_vec is not None:
+                    wind_history.append(wind_vec)
 
-            wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
-            wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
-            wind_info = vector_to_wind(wind_vx, wind_vy)
+                last_wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
+                last_wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
+                last_wind_info = vector_to_wind(last_wind_vx, last_wind_vy)
+                last_frame_dets = frame_dets
+                prev_gray = curr_gray
 
-            # Draw detections + Pop-Art heatmap fill + Spread Risk Cone
-            for cls_type, (x1, y1, x2, y2), (xc, yc, bw, bh), score, track_id in frame_dets:
+            # Draw detections + ROI-only heatmap fill (fast, zero full-frame copy!) + Spread Risk Cone
+            for cls_type, (x1, y1, x2, y2), (xc, yc, bw, bh), score, track_id in last_frame_dets:
                 is_fire = cls_type == "fire"
                 box_bgr = (41, 56, 217) if is_fire else (21, 204, 250)
                 text_bgr = (255, 255, 255) if is_fire else (17, 17, 17)
                 status = "HOTSPOT" if is_fire else "SMOKE"
 
-                # Soft heatmap tint inside box
-                overlay = frame.copy()
-                cv2.rectangle(overlay, (x1, y1), (x2, y2), box_bgr, -1)
-                cv2.addWeighted(overlay, 0.18, frame, 0.82, 0, frame)
+                rx1, ry1 = max(0, x1), max(0, y1)
+                rx2, ry2 = min(w, x2), min(h, y2)
+                if rx2 > rx1 and ry2 > ry1:
+                    roi = frame[ry1:ry2, rx1:rx2]
+                    tint = np.full_like(roi, box_bgr)
+                    cv2.addWeighted(tint, 0.18, roi, 0.82, 0, roi)
 
                 if is_fire:
                     area = float(bw * bh)
                     hist = fire_history[track_id]
-                    hist.append((float(xc), float(yc), area))
-                    if len(hist) >= min(window_frames, 5):
+                    if frame_count % detect_stride == 0:
+                        hist.append((float(xc), float(yc), area))
+                    if len(hist) >= min(window_frames, 4):
                         x0, y0, a0 = hist[0]
                         v_fire_x = (float(xc) - x0) / max(len(hist), 1)
                         v_fire_y = (float(yc) - y0) / max(len(hist), 1)
                         growth = ((area - a0) / max(a0, 1.0)) * 100.0
                         if growth > 5.0:
                             status = "EXPANDING"
-                        if wind_vx is not None and wind_vy is not None:
-                            vx_s = alpha * wind_vx + (1.0 - alpha) * v_fire_x
-                            vy_s = alpha * wind_vy + (1.0 - alpha) * v_fire_y
+                        if last_wind_vx is not None and last_wind_vy is not None:
+                            vx_s = alpha * last_wind_vx + (1.0 - alpha) * v_fire_x
+                            vy_s = alpha * last_wind_vy + (1.0 - alpha) * v_fire_y
                         else:
                             vx_s, vy_s = v_fire_x, v_fire_y
                         if math.hypot(vx_s, vy_s) > 0.05:
@@ -483,8 +495,8 @@ def _render_full_annotated_video(
 
             # Top-left HUD Wind Banner
             hud_txt = (
-                f"NALA // WIND: {wind_info['directionLabel']} {wind_info['speedKmh']} KM/H ({wind_info['spreadRisk']})"
-                if wind_info["known"]
+                f"NALA // WIND: {last_wind_info['directionLabel']} {last_wind_info['speedKmh']} KM/H ({last_wind_info['spreadRisk']})"
+                if last_wind_info["known"]
                 else "NALA // ANALYZING WIND FLOW..."
             )
             (hw, hh), _ = cv2.getTextSize(hud_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.58, 2)
@@ -493,7 +505,6 @@ def _render_full_annotated_video(
             cv2.putText(frame, hud_txt, (23, 14 + hh + 8), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (17, 17, 17), 2)
 
             writer.write(frame)
-            prev_gray = curr_gray
             frame_count += 1
     finally:
         cap.release()

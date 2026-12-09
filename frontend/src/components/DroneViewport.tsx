@@ -133,6 +133,34 @@ function drawSpreadVector(
   ctx.restore();
 }
 
+interface CoverRect {
+  offsetX: number;
+  offsetY: number;
+  drawW: number;
+  drawH: number;
+}
+
+function computeCoverRect(
+  containerW: number,
+  containerH: number,
+  mediaW: number,
+  mediaH: number
+): CoverRect {
+  if (mediaW <= 0 || mediaH <= 0 || containerW <= 0 || containerH <= 0) {
+    return { offsetX: 0, offsetY: 0, drawW: containerW, drawH: containerH };
+  }
+  const mediaAspect = mediaW / mediaH;
+  const boxAspect = containerW / containerH;
+  if (mediaAspect > boxAspect) {
+    const drawH = containerH;
+    const drawW = containerH * mediaAspect;
+    return { offsetX: (containerW - drawW) / 2, offsetY: 0, drawW, drawH };
+  }
+  const drawW = containerW;
+  const drawH = containerW / mediaAspect;
+  return { offsetX: 0, offsetY: (containerH - drawH) / 2, drawW, drawH };
+}
+
 function drawComicDetections(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -141,8 +169,10 @@ function drawComicDetections(
   wind: WindVector,
   spreadWindowFrames: number,
   windAlpha: number,
-  t?: TranslationStrings
+  t?: TranslationStrings,
+  coverRect?: CoverRect
 ) {
+  const rect = coverRect ?? { offsetX: 0, offsetY: 0, drawW: width, drawH: height };
   const rad = ((wind.degrees - 90) * Math.PI) / 180;
   const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.12);
   const windowFactor = 0.75 + (spreadWindowFrames / 120) * 0.45;
@@ -150,10 +180,10 @@ function drawComicDetections(
   const arrowLen = Math.min(Math.min(width, height) * 0.28, baseReach * windowFactor * alphaFactor);
 
   for (const det of detections) {
-    const x = Math.round(det.bbox.x * width);
-    const y = Math.round(det.bbox.y * height);
-    const w = Math.round(det.bbox.width * width);
-    const h = Math.round(det.bbox.height * height);
+    const x = Math.round(rect.offsetX + det.bbox.x * rect.drawW);
+    const y = Math.round(rect.offsetY + det.bbox.y * rect.drawH);
+    const w = Math.round(det.bbox.width * rect.drawW);
+    const h = Math.round(det.bbox.height * rect.drawH);
     const isFire = det.classType === 'fire';
     const boxColor = isFire ? '#D93829' : '#FACC15';
     const textColor = isFire ? '#FFFFFF' : '#111111';
@@ -204,6 +234,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
     const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
+    const [mediaDimsVersion, setMediaDimsVersion] = useState(0);
     const webcamActive = feedMode === 'live' && webcamEnabled && webcamStream !== null;
 
     useEffect(() => {
@@ -322,6 +353,21 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, rect.width, rect.height);
+
+        let mediaW = 0;
+        let mediaH = 0;
+        if (feedMode === 'live' && webcamActive && webcamVideoRef.current) {
+          mediaW = webcamVideoRef.current.videoWidth;
+          mediaH = webcamVideoRef.current.videoHeight;
+        } else if (showingUploadedVideo && videoRef.current) {
+          mediaW = videoRef.current.videoWidth;
+          mediaH = videoRef.current.videoHeight;
+        } else if (showingUploadedImage && imgRef.current) {
+          mediaW = imgRef.current.naturalWidth;
+          mediaH = imgRef.current.naturalHeight;
+        }
+
+        const coverRect = computeCoverRect(rect.width, rect.height, mediaW, mediaH);
         drawComicDetections(
           ctx,
           rect.width,
@@ -330,7 +376,8 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           wind,
           spreadWindowFrames,
           windAlpha,
-          t
+          t,
+          coverRect
         );
       };
 
@@ -338,7 +385,18 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       const observer = new ResizeObserver(render);
       observer.observe(container);
       return () => observer.disconnect();
-    }, [detections, wind, spreadWindowFrames, windAlpha, t]);
+    }, [
+      detections,
+      wind,
+      spreadWindowFrames,
+      windAlpha,
+      t,
+      feedMode,
+      webcamActive,
+      showingUploadedVideo,
+      showingUploadedImage,
+      mediaDimsVersion,
+    ]);
 
     useImperativeHandle(ref, () => ({
       exportAnnotatedMedia: async () => {
@@ -499,6 +557,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 autoPlay
                 muted
                 playsInline
+                onLoadedMetadata={() => setMediaDimsVersion((v) => v + 1)}
                 className="w-full h-full object-cover block"
               />
             ) : (
@@ -548,6 +607,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               muted
               controls
               playsInline
+              onLoadedMetadata={() => setMediaDimsVersion((v) => v + 1)}
               className="w-full h-full object-cover block"
             />
           ) : (
@@ -555,6 +615,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               ref={imgRef}
               src={uploadedMedia.url}
               alt="Uploaded drone image with wildfire and smoke detections"
+              onLoad={() => setMediaDimsVersion((v) => v + 1)}
               className="w-full h-full object-cover block select-none"
             />
           )}

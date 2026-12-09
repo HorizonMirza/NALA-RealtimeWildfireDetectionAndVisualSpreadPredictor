@@ -223,6 +223,53 @@ export function App() {
     };
   }, [uploadedMedia]);
 
+  // Auto re-detect uploaded static photo when Confidence or IoU slider changes (debounced 350ms)
+  const lastPhotoKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (nalaConfig.useMock || feedMode !== 'offline' || uploadedMedia?.type !== 'image') {
+      lastPhotoKeyRef.current = null;
+      return;
+    }
+    const key = `${uploadedMedia.url}|${confidenceThreshold}|${iouThreshold}`;
+    if (lastPhotoKeyRef.current === null) {
+      // Skip initial upload (already detected in handleFileSelected)
+      lastPhotoKeyRef.current = key;
+      return;
+    }
+    if (lastPhotoKeyRef.current === key) return;
+
+    const timer = window.setTimeout(async () => {
+      lastPhotoKeyRef.current = key;
+      try {
+        const result = await uploadMediaForDetection(uploadedMedia.file, {
+          conf: confidenceThreshold,
+          iou: iouThreshold,
+          windowFrames: spreadWindowFrames,
+          alpha: windAlpha,
+        });
+        setDetections(result.detections);
+        if (result.logs) setLogs(result.logs);
+        if (typeof result.expandingHotspots === 'number') {
+          setExpandingHotspots(result.expandingHotspots);
+        }
+        if (typeof result.totalEvents === 'number') {
+          setTotalEvents(result.totalEvents);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    feedMode,
+    uploadedMedia,
+    confidenceThreshold,
+    iouThreshold,
+    spreadWindowFrames,
+    windAlpha,
+  ]);
+
   // Global Comic Pop click SFX for ALL buttons & interactive triggers, except Music toggle (data-no-sfx="true")
   useEffect(() => {
     const handleGlobalClickSfx = (event: MouseEvent) => {

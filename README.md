@@ -1,4 +1,4 @@
-# NALA - Realtime Wildfire Detection & Visual Spread Predictor
+# Realtime Wildfire Detection & Visual Spread Predictor
 
 Aerial drone surveillance dashboard for real-time wildfire & smoke detection, wind vector estimation, and visual spread prediction.
 

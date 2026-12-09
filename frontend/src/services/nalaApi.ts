@@ -450,12 +450,12 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
         <tr>
           <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">${idx + 1}</td>
           <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">${escapeHtml(log.timestamp)}</td>
-          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;">${(log.timestampSec ?? idx * 0.5).toFixed(2)}</td>
-          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;">${log.frameId ?? idx}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;mso-number-format:'0.00';">${(log.timestampSec ?? idx * 0.5).toFixed(2)}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">${log.frameId ?? idx}</td>
           <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;">#${String(log.trackId ?? 0).padStart(2, '0')}</td>
           <td style="border:1px solid #111111;padding:6px 8px;text-align:center;font-weight:bold;background-color:${clsBg};color:${clsFg};">${escapeHtml(clsName)}</td>
-          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:right;font-weight:bold;">${confStr}</td>
-          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:left;">${escapeHtml(log.message)}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 8px;text-align:center;font-weight:bold;">${confStr}</td>
+          <td style="background-color:${rowBg};border:1px solid #111111;padding:6px 10px;text-align:left;">${escapeHtml(log.message)}</td>
         </tr>`;
     })
     .join('');
@@ -473,14 +473,14 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
       </head>
       <body>
         <table>
-          <col width="45" />
+          <col width="55" />
+          <col width="120" />
+          <col width="100" />
           <col width="95" />
-          <col width="70" />
-          <col width="75" />
-          <col width="85" />
-          <col width="85" />
-          <col width="75" />
-          <col width="280" />
+          <col width="110" />
+          <col width="115" />
+          <col width="100" />
+          <col width="380" />
           <tr>
             <td colspan="8" style="background-color:#D93829;color:#FACC15;border:2px solid #111111;padding:10px 12px;font-size:15pt;font-weight:bold;letter-spacing:1px;">
               NALA // WILDFIRE DETECTION LOG TABLE
@@ -494,12 +494,12 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
           <tr>
             <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">NO</th>
             <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">TIME</th>
-            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">SEC</th>
-            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">FRAME</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">SEC</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">FRAME</th>
             <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">TRACK ID</th>
             <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">CLASS</th>
-            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:right;">CONF</th>
-            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:left;">MESSAGE</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 8px;text-align:center;">CONF</th>
+            <th style="background-color:#FACC15;color:#111111;font-weight:bold;font-size:10pt;border:2px solid #111111;padding:7px 10px;text-align:left;">MESSAGE</th>
           </tr>
           ${
             rowsHtml ||

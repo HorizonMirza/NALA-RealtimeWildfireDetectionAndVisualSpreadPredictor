@@ -7,6 +7,7 @@ import math
 import os
 import tempfile
 import time
+import urllib.request
 from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
@@ -45,28 +46,35 @@ app = FastAPI(
     description="FastAPI + WebSocket inference server powered by YOLO26s + Farneback Optical Flow.",
 )
 
-cors_origins = os.getenv(
+raw_cors = os.getenv(
     "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://10.10.5.29:5173"
-).split(",")
+).strip()
+allow_all_cors = raw_cors == "*"
+cors_origins = ["*"] if allow_all_cors else [o.strip() for o in raw_cors.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in cors_origins if origin.strip()],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_origin_regex=None if allow_all_cors else r"https://.*\.vercel\.app",
+    allow_credentials=not allow_all_cors,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+DEFAULT_WEIGHTS_URL = os.getenv(
+    "MODEL_WEIGHTS_URL",
+    "https://huggingface.co/nvalliant/wildfire-detection-weights/resolve/main/yolo26s_best.pt",
+)
 _MODEL = None
 
 
 def get_model():
-    """Lazily load YOLO26s weights so health check remains fast and clean."""
+    """Lazily load YOLO26s weights (auto-downloads from Hugging Face if missing)."""
     global _MODEL
     if _MODEL is None:
         if not WEIGHTS_PATH.exists():
-            raise RuntimeError(
-                f"Model weights not found at {WEIGHTS_PATH}. Place yolo26s_best.pt in backend/models/."
-            )
+            WEIGHTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve(DEFAULT_WEIGHTS_URL, str(WEIGHTS_PATH))
         from ultralytics import YOLO
 
         _MODEL = YOLO(str(WEIGHTS_PATH))
@@ -145,6 +153,16 @@ class UploadDetectionResponse(BaseModel):
 
 
 RECENT_LOGS: List[Dict[str, Any]] = []
+
+
+@app.get("/")
+async def root():
+    return {
+        "service": "nala-backend",
+        "status": "ok",
+        "health": "/health",
+        "docs": "/docs",
+    }
 
 
 @app.get("/health")

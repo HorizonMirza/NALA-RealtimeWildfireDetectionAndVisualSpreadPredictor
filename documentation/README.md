@@ -10,5 +10,6 @@ Welcome to the official documentation for **NALA — Realtime Wildfire Detection
 | [`DESIGN.md`](./DESIGN.md) | Classic American Comic Book / Pop-Art UI Design System |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Full-stack monorepo architecture, data flow, and contracts |
 | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Local development and production setup instructions |
+| [`EVALUATION.md`](./EVALUATION.md) | How to train the models and measure accuracy, and the recorded results |
 | [`WORKFLOW.md`](./WORKFLOW.md) | Development phases and guide for plugging in trained ML weights |
 | [`SKILL.md`](./SKILL.md) | Domain conventions for Pop-Art UI, Canvas overlays, and API sync |

@@ -27,6 +27,44 @@
   </tr>
 </table>
 
+## Quick Start
+
+You need Node.js 22 or newer, and Python 3.11 or newer for the backend.
+
+**Interface only, with simulated detections:**
+```bash
+cd frontend
+npm install
+echo "VITE_USE_MOCK=true" > .env
+npm run dev
+```
+
+**With the real model**, start the backend first. It downloads the YOLO26s weights the first time it needs them.
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --port 8000
+```
+Then start the interface in a second terminal:
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+Open <http://localhost:5173>. Tests and production setup are described in [DEPLOYMENT.md](documentation/DEPLOYMENT.md).
+
+## Accuracy and Limits
+
+- No test results are published for the deployed weights yet. [EVALUATION.md](documentation/EVALUATION.md) explains how to measure them.
+- Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
+- Directions are relative to the screen unless you enter the camera heading.
+
+NALA is a decision aid, not a replacement for official fire warnings.
+
 ## Modules
 
 | Module | What's there |
@@ -35,6 +73,7 @@
 | **Live Stream (`/app`)** | Real-time webcam/drone WebSocket feed & mobile front/back camera switch |
 | **Offline Upload (`/app`)** | Photo & video analysis with synced playback and live slider re-detection |
 | **Detection Settings** | Confidence, IoU, Spread Window, Wind Weight ($\alpha$), and `RESET DEFAULT` |
+| **Drone Data** | Optional camera heading, altitude, and coordinates |
 | **Telemetry & Event Log** | Live FPS, active detections, expanding hotspots, wind vector, and log table |
 | **Save & Export** | Annotated `.mp4` / `.png` download (`0%`–`100%`) and Pop-Art Excel `.xls` export |
 | **404 Page** | Custom Pop-Art radar signal-lost fallback with quick return to `/welcome` |
@@ -55,12 +94,16 @@
 NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 ├── backend/                              # FastAPI + YOLO26s AI inference server
 │   ├── app/
-│   │   ├── main.py                       # REST, WebSocket (/ws/frame) & video export API
-│   │   └── spread_tracker.py             # YOLO26s detector, IoU tracker & Optical Flow
+│   │   ├── main.py                       # REST & WebSocket (/ws/frame) API
+│   │   ├── spread_engine.py              # Tracking, camera-motion compensation, wind & spread
+│   │   ├── spread_tracker.py             # YOLO26s adapter & command-line tool
+│   │   ├── video_export.py               # Annotated MP4 rendering
+│   │   └── limits.py                     # Rate limits
 │   ├── models/                           # Trained weights folder (auto-downloaded on deploy)
-│   ├── training/                         # Dataset prep & YOLO26s / Faster R-CNN scripts
+│   ├── tests/                            # Pytest suite (model stubbed)
+│   ├── training/                         # Dataset prep, training & evaluation scripts
 │   ├── Dockerfile                        # Production container for Railway
-│   └── requirements.txt                  # Python dependencies
+│   └── requirements*.txt                 # Pinned dependencies (server, tests, training)
 ├── frontend/                             # React + Vite Pop-Art web dashboard
 │   ├── public/assets/                    # NALA drone mascot, BGM audio & sunburst SVG
 │   ├── src/
@@ -78,6 +121,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   ├── screenshots/                      # HD Retina previews (welcome, 404, live, offline)
 │   ├── ARCHITECTURE.md                   # System architecture & API contracts
 │   ├── DEPLOYMENT.md                     # Local & cloud deployment guide
+│   ├── EVALUATION.md                     # Training & accuracy measurement
 │   ├── DESIGN.md                         # Comic Pop-Art design system
 │   ├── PRD.md                            # Product requirements & scope
 │   ├── SKILL.md                          # Frontend & canvas conventions

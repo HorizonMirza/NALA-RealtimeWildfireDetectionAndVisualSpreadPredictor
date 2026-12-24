@@ -35,3 +35,17 @@ VITE_API_BASE_URL=http://localhost:8000
 VITE_WS_URL=ws://localhost:8000/ws/frame
 ```
 Restart Vite (`npm run dev`).
+
+## 4. Production
+- **Vercel** builds `frontend/`, and **Railway** builds `backend/Dockerfile`. Both deploy every push to `main`.
+- The deployed API uses the limits in `backend/.env.example`. Change them with Railway variables. They are kept in memory, so they apply per server instance.
+- Python packages are pinned in `backend/requirements-api.txt` and `backend/requirements.txt`; PyTorch is pinned in the Dockerfile and in `backend/requirements-training.txt`. Keep these two PyTorch versions the same.
+
+## 5. Tests
+```bash
+cd frontend && npm test && npm run build
+```
+```bash
+cd backend && pip install -r requirements-dev.txt && ruff check . && python -m pytest
+```
+GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every push to `main`. To hold a deploy until they pass, turn on **Wait for CI** in the Railway service settings.

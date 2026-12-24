@@ -13,6 +13,7 @@
 5. Set `VITE_USE_MOCK=false` in `frontend/.env`.
 
 ## 3. Verification Checklist Before Merging
-- `cd frontend && npm run build` passes with zero TypeScript errors.
+- `cd frontend && npm test && npm run build` passes.
+- `cd backend && ruff check . && python -m pytest` passes.
 - Responsive layout verified on Desktop (3-column), Tablet (2-column), and Mobile (1-column).
 - All comic UI rules from `DESIGN.md` preserved (3px `#111111` borders, hard offset shadows, zero blur).

@@ -20,7 +20,8 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
 def measure_fps(model, img_dir: Path, imgsz: int, num_images: int = 200) -> float:
     """Average predict() throughput on single images, after a short warm-up."""
-    paths = sorted(p for p in Path(img_dir).glob("*") if p.suffix.lower() in IMAGE_SUFFIXES)[:num_images]
+    # "[!.]*" skips the hidden "._name.jpg" files that macOS adds to archives
+    paths = sorted(p for p in Path(img_dir).glob("[!.]*") if p.suffix.lower() in IMAGE_SUFFIXES)[:num_images]
     frames = [f for f in (cv2.imread(str(p)) for p in paths) if f is not None]
     if not frames:
         raise FileNotFoundError(f"No readable images in {img_dir}")
@@ -91,8 +92,9 @@ def main():
     args = parser.parse_args()
 
     model = YOLO(args.weights)
-    metrics = model.val(data=args.data, split="test", imgsz=args.imgsz)
+    # Speed first: it is quick, so a wrong path shows up before the long accuracy run
     fps = measure_fps(model, Path(args.test_images), args.imgsz)
+    metrics = YOLO(args.weights).val(data=args.data, split="test", imgsz=args.imgsz)
     write_report(args.report, args, summarise(metrics), per_class_rows(metrics, model.names), fps)
     print(args.report.read_text(encoding="utf-8"))
 

@@ -27,4 +27,4 @@
 - Camera movement counts as wind by design. When the drone moves, the wind and spread readings include that movement.
 - `Total Logged Events` counts detections per analysed frame, not separate fires.
 - The API is public. Rate limits protect it, but there are no user accounts.
-- The deployed weights reach mAP@0.5 = 0.62 and recall 0.58 on the validation split. Test results are not measured yet. See [`EVALUATION.md`](./EVALUATION.md).
+- The deployed weights reach mAP@0.5 = 0.75 and recall 0.69 on the D-Fire test set, so some fires and smoke are missed. See [`EVALUATION.md`](./EVALUATION.md).

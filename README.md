@@ -59,7 +59,7 @@ Open <http://localhost:5173>. Tests and production setup are described in [DEPLO
 
 ## Accuracy and Limits
 
-- On the validation split, the deployed YOLO26s weights reach mAP@0.5 = 0.62, precision 0.71, and recall 0.58, so some fires and smoke are missed. Test results are not measured yet; see [EVALUATION.md](documentation/EVALUATION.md).
+- On the D-Fire test set (4,306 images), the deployed YOLO26s weights reach mAP@0.5 = 0.75, precision 0.79, and recall 0.69, so some fires and smoke are missed. See [EVALUATION.md](documentation/EVALUATION.md).
 - Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
 - Directions are relative to the screen, not compass points. Camera movement counts as wind, so a moving drone changes the wind reading.
 

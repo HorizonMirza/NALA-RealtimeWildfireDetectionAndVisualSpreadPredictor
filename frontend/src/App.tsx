@@ -11,9 +11,9 @@ import {
   INITIAL_DETECTIONS,
   INITIAL_LOGS,
   INITIAL_WIND,
+  UNKNOWN_WIND,
   downloadTelemetryLogCsv,
   exportBackendAnnotatedVideo,
-  fetchBackendTrackedVideo,
   formatNalaFilename,
   nalaConfig,
   openLiveFrameInferenceSocket,
@@ -67,12 +67,13 @@ export function App() {
   const [riskLevel, setRiskLevel] = useState<RiskLevel>('LOW');
   const [fps, setFps] = useState(0);
   const [resolution, setResolution] = useState('1080P');
-  const [wind, setWind] = useState<WindVector>(INITIAL_WIND);
+  const [wind, setWind] = useState<WindVector>(
+    nalaConfig.useMock ? INITIAL_WIND : UNKNOWN_WIND
+  );
   const [detections, setDetections] = useState<DetectionBox[]>(
     nalaConfig.useMock ? INITIAL_DETECTIONS : []
   );
   const [logs, setLogs] = useState<TelemetryLogEvent[]>(nalaConfig.useMock ? INITIAL_LOGS : []);
-  const [hasTrackedVideo, setHasTrackedVideo] = useState(false);
   const [coordinates, setCoordinates] = useState<DroneCoordinates>({
     altitudeMeters: 120,
     lat: -6.214,
@@ -357,7 +358,7 @@ export function App() {
         setLogs([]);
         setExpandingHotspots(0);
         setTotalEvents(0);
-        setHasTrackedVideo(false);
+        setWind(UNKNOWN_WIND);
         return;
       }
 
@@ -397,7 +398,6 @@ export function App() {
         if (result.wind) {
           setWind(result.wind);
         }
-        setHasTrackedVideo(Boolean(result.hasTrackedVideo));
       } catch (err) {
         console.error(err);
       }
@@ -437,12 +437,6 @@ export function App() {
         );
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
-      } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
-        setExportProgress(50);
-        const blob = await fetchBackendTrackedVideo();
-        setExportProgress(100);
-        const filename = formatNalaFilename('mp4');
-        triggerBrowserDownload(blob, filename);
       } else if (viewportRef.current) {
         // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
         //    or Mock Mode Video -> Full duration WebM
@@ -461,7 +455,6 @@ export function App() {
   }, [
     feedMode,
     uploadedMedia,
-    hasTrackedVideo,
     confidenceThreshold,
     iouThreshold,
     spreadWindowFrames,
@@ -547,9 +540,7 @@ export function App() {
           resolution={resolution}
           coordinates={coordinates}
           onCoordinatesChange={setCoordinates}
-          wind={wind}
           spreadWindowFrames={spreadWindowFrames}
-          windAlpha={windAlpha}
           onWebcamFrame={handleWebcamFrame}
           t={t}
           className="order-1 md:col-span-2 lg:col-span-1 lg:order-2"

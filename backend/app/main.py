@@ -1,15 +1,19 @@
 import asyncio
 import base64
+import contextlib
 import csv
 import io
-import json
+import logging
 import math
 import os
+import shutil
 import tempfile
+import threading
 import time
 import urllib.request
 import uuid
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -19,16 +23,22 @@ import numpy as np
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app.spread_tracker import (
+    EXPANDING_GROWTH_PCT,
+    area_growth_percent,
     classify_wind_strength,
     estimate_smoke_wind,
+    fire_velocity,
+    fuse_spread_vector,
     process_video_with_spread,
 )
 
 load_dotenv()
+
+logger = logging.getLogger("nala")
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WEIGHTS = BACKEND_ROOT / "models" / "yolo26s_best.pt"
@@ -38,13 +48,57 @@ if not WEIGHTS_PATH.is_absolute():
 
 OUTPUTS_DIR = BACKEND_ROOT / "outputs"
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
-LAST_TRACKED_VIDEO = OUTPUTS_DIR / "last_tracked.mp4"
+
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+RESULT_TTL_SECONDS = int(os.getenv("RESULT_TTL_MINUTES", "30")) * 60
+
+# Results are only reachable through their random id, so users never see each other's data.
+RESULTS: Dict[str, Dict[str, Any]] = {}
+EXPORT_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="nala-export")
+
+
+def _purge_expired_results() -> None:
+    now = time.time()
+    for result_id, result in list(RESULTS.items()):
+        if result["status"] != "processing" and now - result["finished_at"] > RESULT_TTL_SECONDS:
+            RESULTS.pop(result_id, None)
+            Path(result["path"]).unlink(missing_ok=True)
+
+
+async def _purge_loop() -> None:
+    while True:
+        await asyncio.sleep(60)
+        _purge_expired_results()
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Results are tracked in memory, so files left by a previous run are unreachable
+    for leftover in OUTPUTS_DIR.glob("result_*.mp4"):
+        leftover.unlink(missing_ok=True)
+    purge_task = asyncio.create_task(_purge_loop())
+    yield
+    purge_task.cancel()
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="NALA Wildfire Detection & Visual Spread Predictor API",
     version="1.0.0",
     description="FastAPI + WebSocket inference server powered by YOLO26s + Farneback Optical Flow.",
 )
+
+
+# Registered before CORS so that the 413 response still carries CORS headers
+@app.middleware("http")
+async def reject_oversized_requests(request, call_next):
+    length = request.headers.get("content-length", "")
+    # 1 MB of slack for multipart overhead; the file itself is checked in the endpoints
+    if length.isdigit() and int(length) > MAX_UPLOAD_BYTES + 1024 * 1024:
+        return JSONResponse(status_code=413, content={"detail": f"Upload exceeds {MAX_UPLOAD_MB} MB."})
+    return await call_next(request)
+
 
 raw_cors = os.getenv(
     "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://10.10.5.29:5173"
@@ -66,19 +120,63 @@ DEFAULT_WEIGHTS_URL = os.getenv(
     "https://huggingface.co/nvalliant/wildfire-detection-weights/resolve/main/yolo26s_best.pt",
 )
 _MODEL = None
+_MODEL_LOAD_LOCK = threading.Lock()
+_PREDICT_LOCK = threading.Lock()
 
 
 def get_model():
     """Lazily load YOLO26s weights (auto-downloads from Hugging Face if missing)."""
     global _MODEL
-    if _MODEL is None:
-        if not WEIGHTS_PATH.exists():
-            WEIGHTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-            urllib.request.urlretrieve(DEFAULT_WEIGHTS_URL, str(WEIGHTS_PATH))
-        from ultralytics import YOLO
+    with _MODEL_LOAD_LOCK:
+        if _MODEL is None:
+            if not WEIGHTS_PATH.exists():
+                WEIGHTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+                partial = WEIGHTS_PATH.with_name(WEIGHTS_PATH.name + ".part")
+                urllib.request.urlretrieve(DEFAULT_WEIGHTS_URL, str(partial))
+                partial.replace(WEIGHTS_PATH)
+            from ultralytics import YOLO
 
-        _MODEL = YOLO(str(WEIGHTS_PATH))
-    return _MODEL
+            _MODEL = YOLO(str(WEIGHTS_PATH))
+        return _MODEL
+
+
+def predict_frame(model, frame, conf: float, iou: float):
+    """The model is shared, and its predictor keeps per-call settings, so calls run one at a time."""
+    with _PREDICT_LOCK:
+        return model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
+
+
+def _upload_too_large() -> HTTPException:
+    return HTTPException(status_code=413, detail=f"Upload exceeds {MAX_UPLOAD_MB} MB.")
+
+
+def _save_upload_to_temp(file: UploadFile) -> str:
+    if (file.size or 0) > MAX_UPLOAD_BYTES:
+        raise _upload_too_large()
+    suffix = Path(file.filename or "upload.mp4").suffix or ".mp4"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        return tmp.name
+
+
+def _new_result(status: str, progress: int, logs: Optional[List[Dict[str, Any]]] = None) -> str:
+    result_id = uuid.uuid4().hex
+    RESULTS[result_id] = {
+        "status": status,
+        "progress": progress,
+        "path": str(OUTPUTS_DIR / f"result_{result_id}.mp4"),
+        "error": None,
+        "logs": logs or [],
+        "finished_at": time.time(),
+    }
+    return result_id
+
+
+def _video_response(result_id: str) -> FileResponse:
+    result = RESULTS.get(result_id)
+    if not result or result["status"] != "done" or not os.path.exists(result["path"]):
+        raise HTTPException(status_code=404, detail="Video not ready or expired.")
+    return FileResponse(path=result["path"], media_type="video/mp4", filename="nala-result.mp4")
 
 
 def vector_to_wind(vx: Optional[float], vy: Optional[float]) -> Dict[str, Any]:
@@ -107,6 +205,14 @@ def vector_to_wind(vx: Optional[float], vy: Optional[float]) -> Dict[str, Any]:
     }
 
 
+def spread_payload(spread_vec) -> Optional[Dict[str, Any]]:
+    """Predicted spread of one fire in the same units as the wind, or None if unknown."""
+    if spread_vec is None:
+        return None
+    vec = vector_to_wind(*spread_vec)
+    return {k: vec[k] for k in ("directionLabel", "degrees", "speedKmh")}
+
+
 def normalize_class(raw_name: str) -> str:
     lower = raw_name.strip().lower()
     if "fire" in lower or "flame" in lower:
@@ -128,6 +234,7 @@ class DetectionBox(BaseModel):
     confidence: float
     bbox: BBox
     tag: Optional[str] = None
+    spread: Optional[Dict[str, Any]] = None
 
 
 class LogEntry(BaseModel):
@@ -149,10 +256,8 @@ class UploadDetectionResponse(BaseModel):
     totalEvents: int
     wind: Dict[str, Any]
     hasTrackedVideo: bool
+    resultId: str
     message: str
-
-
-RECENT_LOGS: List[Dict[str, Any]] = []
 
 
 @app.get("/")
@@ -177,7 +282,7 @@ async def health_check():
 
 
 @app.post("/api/detect/upload", response_model=UploadDetectionResponse)
-async def detect_upload(
+def detect_upload(
     file: UploadFile = File(...),
     conf: float = Form(0.25),
     iou: float = Form(0.45),
@@ -185,7 +290,8 @@ async def detect_upload(
     alpha: float = Form(0.70),
 ):
     model = get_model()
-    raw_bytes = await file.read()
+    if (file.size or 0) > MAX_UPLOAD_BYTES:
+        raise _upload_too_large()
     filename = file.filename or "upload"
     content_type = (file.content_type or "").lower()
     is_video = content_type.startswith("video/") or filename.lower().endswith(
@@ -195,13 +301,13 @@ async def detect_upload(
 
     if not is_video:
         # Image inference
-        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        arr = np.frombuffer(file.file.read(), dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR) if arr.size else None
         if img is None:
             raise HTTPException(status_code=400, detail="Could not decode uploaded image.")
 
         h, w = img.shape[:2]
-        results = model.predict(source=img, conf=conf, iou=iou, verbose=False)
+        results = predict_frame(model, img, conf, iou)
         detections: List[DetectionBox] = []
         logs: List[LogEntry] = []
 
@@ -245,7 +351,7 @@ async def detect_upload(
                 )
                 logs.append(entry)
 
-        RECENT_LOGS[:] = [l.model_dump() for l in logs]
+        result_id = _new_result(status="done", progress=100, logs=[l.model_dump() for l in logs])
         fire_count = sum(1 for d in detections if d.classType == "fire")
         return UploadDetectionResponse(
             detections=detections,
@@ -254,22 +360,21 @@ async def detect_upload(
             totalEvents=len(detections),
             wind=vector_to_wind(None, None),
             hasTrackedVideo=False,
+            resultId=result_id,
             message=f"YOLO26s DETECTED {len(detections)} OBJECT(S) IN {filename.upper()}",
         )
 
     # Video inference via spread_tracker.process_video_with_spread
-    suffix = Path(filename).suffix or ".mp4"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(raw_bytes)
-        tmp_video_path = tmp.name
-
-    out_json_path = OUTPUTS_DIR / "last_alerts.json"
+    tmp_video_path = _save_upload_to_temp(file)
+    tmp_json_path = f"{tmp_video_path}.json"
+    result_id = _new_result(status="processing", progress=2)
+    result = RESULTS[result_id]
     try:
-        process_video_with_spread(
+        alert_records: List[Dict[str, Any]] = process_video_with_spread(
             model_path=str(WEIGHTS_PATH),
             video_path=tmp_video_path,
-            output_video_path=str(LAST_TRACKED_VIDEO),
-            output_json_path=str(out_json_path),
+            output_video_path=result["path"],
+            output_json_path=tmp_json_path,
             conf=conf,
             iou=iou,
             window_frames=window_frames,
@@ -277,11 +382,6 @@ async def detect_upload(
             show_live=False,
             save_video=True,
         )
-
-        # Also extract representative first detected frame boxes for immediate overlay
-        alert_records: List[Dict[str, Any]] = []
-        if out_json_path.exists():
-            alert_records = json.loads(out_json_path.read_text(encoding="utf-8"))
 
         logs = []
         expanding_ids = set()
@@ -314,7 +414,7 @@ async def detect_upload(
                 latest_wind = vector_to_wind(float(rec["wind_vx"]), float(rec["wind_vy"]))
                 break
 
-        RECENT_LOGS[:] = [l.model_dump() for l in logs]
+        result["logs"] = [l.model_dump() for l in logs]
 
         # Run single-frame detection on first frame for initial canvas boxes
         detections = []
@@ -323,7 +423,7 @@ async def detect_upload(
         cap.release()
         if ok and first_frame is not None:
             fh, fw = first_frame.shape[:2]
-            res = model.predict(source=first_frame, conf=conf, iou=iou, verbose=False)
+            res = predict_frame(model, first_frame, conf, iou)
             if res and res[0].boxes is not None:
                 for idx, (xyxy, score, cls_id) in enumerate(
                     zip(
@@ -351,18 +451,24 @@ async def detect_upload(
                         )
                     )
 
+        result.update(status="done", progress=100, finished_at=time.time())
         return UploadDetectionResponse(
             detections=detections,
             logs=list(reversed(logs))[:100],
             expandingHotspots=len(expanding_ids),
             totalEvents=len(alert_records),
             wind=latest_wind,
-            hasTrackedVideo=LAST_TRACKED_VIDEO.exists(),
+            hasTrackedVideo=os.path.exists(result["path"]),
+            resultId=result_id,
             message=f"TRACKED {len(alert_records)} EVENTS IN {filename.upper()}",
         )
+    except Exception:
+        RESULTS.pop(result_id, None)
+        Path(result["path"]).unlink(missing_ok=True)
+        raise
     finally:
-        if os.path.exists(tmp_video_path):
-            os.remove(tmp_video_path)
+        for tmp_path in (tmp_video_path, tmp_json_path):
+            Path(tmp_path).unlink(missing_ok=True)
 
 
 def _draw_dashed_line(img, p1, p2, color, thickness=2, dash_len=8, gap_len=5):
@@ -467,6 +573,18 @@ def _draw_bx3_spread_vector(
     cv2.putText(frame, spread_txt, (tx + pad_x, ty + tag_h - pad_y), cv2.FONT_HERSHEY_SIMPLEX, font_scale, ink_bgr, 1, cv2.LINE_AA)
 
 
+def _mean_vector(vectors) -> Optional[tuple]:
+    if not vectors:
+        return None
+    return float(np.mean([v[0] for v in vectors])), float(np.mean([v[1] for v in vectors]))
+
+
+def _predict_spread(history, wind_mean: Optional[tuple], alpha: float):
+    # A few frames are needed before box displacement says anything about fire movement
+    fire_vec = fire_velocity(history) if len(history) >= 4 else None
+    return fuse_spread_vector(fire_vec, wind_mean, alpha)
+
+
 def _render_full_annotated_video(
     video_path: str,
     output_video_path: str,
@@ -495,7 +613,6 @@ def _render_full_annotated_video(
     Path(output_video_path).parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(output_video_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
-    fire_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=max(5, window_frames)))
     wind_history: deque = deque(maxlen=15)
     prev_tracks: Dict[int, tuple] = {}
     next_track_id = 1
@@ -503,10 +620,9 @@ def _render_full_annotated_video(
     frame_count = 0
     # Run YOLO26s every 2nd frame on >=24 FPS videos for ~2.5x faster full-duration CPU rendering
     detect_stride = 2 if fps >= 24.0 else 1
+    # History holds one entry per detection pass, so scale the window by the stride
+    fire_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=max(5, window_frames // detect_stride)))
     last_frame_dets: List[Any] = []
-    last_wind_info = vector_to_wind(None, None)
-    last_wind_vx: Optional[float] = None
-    last_wind_vy: Optional[float] = None
 
     try:
         while True:
@@ -516,7 +632,7 @@ def _render_full_annotated_video(
 
             if frame_count % detect_stride == 0:
                 curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                results = model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
+                results = predict_frame(model, frame, conf, iou)
 
                 smoke_boxes = []
                 frame_dets = []
@@ -563,24 +679,23 @@ def _render_full_annotated_video(
                 if wind_vec is not None:
                     wind_history.append(wind_vec)
 
-                last_wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
-                last_wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
-                last_wind_info = vector_to_wind(last_wind_vx, last_wind_vy)
-                last_frame_dets = frame_dets
+                wind_mean = _mean_vector(wind_history)
+                last_frame_dets = []
+                for cls_type, xyxy, xywh, score, track_id in frame_dets:
+                    spread = None
+                    if cls_type == "fire":
+                        xc, yc, bw, bh = map(float, xywh)
+                        hist = fire_history[track_id]
+                        hist.append((xc, yc, bw * bh))
+                        spread = spread_payload(_predict_spread(hist, wind_mean, alpha))
+                    last_frame_dets.append((cls_type, xyxy, score, track_id, spread))
                 prev_gray = curr_gray
 
             # Draw detections identical to website (BX5 Heatmap Box + BX3 Spread Vector)
             min_dim = min(w, h)
-            wind_deg = float(last_wind_info.get("degrees", 0))
-            wind_speed = int(last_wind_info.get("speedKmh", 0))
-            wind_dir = str(last_wind_info.get("directionLabel", "N"))
-            rad_default = math.radians(wind_deg - 90.0)
-            base_reach = min_dim * (0.14 + (wind_speed / 45.0) * 0.12)
             window_factor = 0.75 + (window_frames / 120.0) * 0.45
-            alpha_factor = 0.8 + alpha * 0.35
-            arrow_len = min(min_dim * 0.28, base_reach * window_factor * alpha_factor)
 
-            for cls_type, (x1, y1, x2, y2), (xc, yc, bw, bh), score, track_id in last_frame_dets:
+            for cls_type, (x1, y1, x2, y2), score, track_id, spread in last_frame_dets:
                 is_fire = cls_type == "fire"
                 box_bgr = (41, 56, 217) if is_fire else (21, 204, 250)
                 text_bgr = (255, 255, 255) if is_fire else (17, 17, 17)
@@ -606,21 +721,18 @@ def _render_full_annotated_video(
                 cv2.putText(frame, tag_txt, (x1 + 6, ty - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.48, text_bgr, 1, cv2.LINE_AA)
 
                 # BX3: Exact same yellow cone + yellow shaft + red arrowhead + spread pill as website
-                if is_fire:
-                    area = float(bw * bh)
-                    hist = fire_history[track_id]
-                    if frame_count % detect_stride == 0:
-                        hist.append((float(xc), float(yc), area))
+                if spread is not None:
+                    base_reach = min_dim * (0.14 + (spread["speedKmh"] / 45.0) * 0.12)
                     _draw_bx3_spread_vector(
                         frame,
                         float(x1 + (x2 - x1) / 2.0),
                         float(y1 + (y2 - y1) / 2.0),
-                        rad_default,
-                        arrow_len,
+                        math.radians(spread["degrees"] - 90.0),
+                        min(min_dim * 0.28, base_reach * window_factor),
                         w,
                         h,
-                        wind_dir,
-                        wind_speed,
+                        spread["directionLabel"],
+                        spread["speedKmh"],
                     )
 
             writer.write(frame)
@@ -637,9 +749,6 @@ def _render_full_annotated_video(
     return frame_count
 
 
-EXPORT_JOBS: Dict[str, Dict[str, Any]] = {}
-
-
 def _run_export_job(
     job_id: str,
     tmp_video_path: str,
@@ -649,9 +758,10 @@ def _run_export_job(
     window_frames: int,
     alpha: float,
 ):
+    job = RESULTS[job_id]
+
     def on_progress(pct: int):
-        if job_id in EXPORT_JOBS:
-            EXPORT_JOBS[job_id]["progress"] = pct
+        job["progress"] = pct
 
     try:
         _render_full_annotated_video(
@@ -663,56 +773,41 @@ def _run_export_job(
             alpha,
             progress_cb=on_progress,
         )
-        EXPORT_JOBS[job_id]["progress"] = 100
-        EXPORT_JOBS[job_id]["status"] = "done"
+        job.update(status="done", progress=100, finished_at=time.time())
     except Exception as exc:
-        EXPORT_JOBS[job_id]["status"] = "error"
-        EXPORT_JOBS[job_id]["error"] = str(exc)
+        Path(out_video_path).unlink(missing_ok=True)
+        job.update(status="error", error=str(exc), finished_at=time.time())
     finally:
         if os.path.exists(tmp_video_path):
             os.remove(tmp_video_path)
 
 
 @app.post("/api/export/annotated-video/start")
-async def start_annotated_video_export(
+def start_annotated_video_export(
     file: UploadFile = File(...),
     conf: float = Form(0.25),
     iou: float = Form(0.45),
     window_frames: int = Form(30),
     alpha: float = Form(0.70),
 ):
-    raw_bytes = await file.read()
-    suffix = Path(file.filename or "upload.mp4").suffix or ".mp4"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(raw_bytes)
-        tmp_video_path = tmp.name
-
-    job_id = uuid.uuid4().hex[:12]
-    out_path = str(OUTPUTS_DIR / f"export_{job_id}.mp4")
-    EXPORT_JOBS[job_id] = {
-        "status": "processing",
-        "progress": 2,
-        "path": out_path,
-        "error": None,
-    }
-    asyncio.create_task(
-        asyncio.to_thread(
-            _run_export_job,
-            job_id,
-            tmp_video_path,
-            out_path,
-            conf,
-            iou,
-            window_frames,
-            alpha,
-        )
+    tmp_video_path = _save_upload_to_temp(file)
+    job_id = _new_result(status="processing", progress=2)
+    EXPORT_POOL.submit(
+        _run_export_job,
+        job_id,
+        tmp_video_path,
+        RESULTS[job_id]["path"],
+        conf,
+        iou,
+        window_frames,
+        alpha,
     )
     return {"jobId": job_id}
 
 
 @app.get("/api/export/annotated-video/status/{job_id}")
 async def get_annotated_video_export_status(job_id: str):
-    job = EXPORT_JOBS.get(job_id)
+    job = RESULTS.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Export job not found.")
     return {
@@ -724,18 +819,11 @@ async def get_annotated_video_export_status(job_id: str):
 
 @app.get("/api/export/annotated-video/download/{job_id}")
 async def download_annotated_video_export(job_id: str):
-    job = EXPORT_JOBS.get(job_id)
-    if not job or job["status"] != "done" or not os.path.exists(job["path"]):
-        raise HTTPException(status_code=404, detail="Exported video not ready.")
-    return FileResponse(
-        path=job["path"],
-        media_type="video/mp4",
-        filename="nala-result.mp4",
-    )
+    return _video_response(job_id)
 
 
 @app.post("/api/export/annotated-video")
-async def export_full_annotated_video(
+def export_full_annotated_video(
     file: UploadFile = File(...),
     conf: float = Form(0.25),
     iou: float = Form(0.45),
@@ -743,49 +831,26 @@ async def export_full_annotated_video(
     alpha: float = Form(0.70),
 ):
     """Processes the full duration of the uploaded video and returns the annotated MP4."""
-    raw_bytes = await file.read()
-    suffix = Path(file.filename or "upload.mp4").suffix or ".mp4"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(raw_bytes)
-        tmp_video_path = tmp.name
-
-    try:
-        await asyncio.to_thread(
-            _render_full_annotated_video,
-            tmp_video_path,
-            str(LAST_TRACKED_VIDEO),
-            conf,
-            iou,
-            window_frames,
-            alpha,
-        )
-    finally:
-        if os.path.exists(tmp_video_path):
-            os.remove(tmp_video_path)
-
-    if not LAST_TRACKED_VIDEO.exists():
+    tmp_video_path = _save_upload_to_temp(file)
+    job_id = _new_result(status="processing", progress=2)
+    _run_export_job(job_id, tmp_video_path, RESULTS[job_id]["path"], conf, iou, window_frames, alpha)
+    if RESULTS[job_id]["status"] != "done":
         raise HTTPException(status_code=500, detail="Failed to render annotated video.")
-
-    return FileResponse(
-        path=str(LAST_TRACKED_VIDEO),
-        media_type="video/mp4",
-        filename="nala-result.mp4",
-    )
+    return _video_response(job_id)
 
 
-@app.get("/api/export/video")
-async def export_tracked_video():
-    if not LAST_TRACKED_VIDEO.exists():
-        raise HTTPException(status_code=404, detail="No tracked video available yet.")
-    return FileResponse(
-        path=str(LAST_TRACKED_VIDEO),
-        media_type="video/mp4",
-        filename="nala-tracked-video.mp4",
-    )
+@app.get("/api/export/video/{result_id}")
+async def export_tracked_video(result_id: str):
+    """Tracked video of one upload, addressed by the `resultId` that upload returned."""
+    return _video_response(result_id)
 
 
-@app.get("/api/export/log")
-async def export_telemetry_log():
+@app.get("/api/export/log/{result_id}")
+async def export_telemetry_log(result_id: str):
+    """CSV log of one upload, addressed by the `resultId` that upload returned."""
+    result = RESULTS.get(result_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Result not found or expired.")
     buffer = io.StringIO()
     fieldnames = [
         "timestampSec",
@@ -798,8 +863,7 @@ async def export_telemetry_log():
     ]
     writer = csv.DictWriter(buffer, fieldnames=fieldnames, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(RECENT_LOGS)
-    buffer.seek(0)
+    writer.writerows(result["logs"])
     return StreamingResponse(
         iter([buffer.getvalue()]),
         media_type="text/csv",
@@ -818,6 +882,14 @@ def _box_iou(a: tuple, b: tuple) -> float:
     area_a = max(1.0, (ax2 - ax1) * (ay2 - ay1))
     area_b = max(1.0, (bx2 - bx1) * (by2 - by1))
     return inter / (area_a + area_b - inter)
+
+
+def _decode_frame(frame_b64: str):
+    """Decodes a base64 image or data URL; returns None when it is empty or not an image."""
+    img_bytes = base64.b64decode(frame_b64.split(",", 1)[-1])
+    if not img_bytes:
+        return None
+    return cv2.imdecode(np.frombuffer(img_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
 
 
 @app.websocket("/ws/frame")
@@ -842,35 +914,29 @@ async def live_frame_inference(websocket: WebSocket):
 
     try:
         while True:
-            raw_msg = await websocket.receive_json()
-            frame_b64 = raw_msg.get("frame", "")
-            conf = float(raw_msg.get("conf", 0.25))
-            iou = float(raw_msg.get("iou", 0.45))
-            window_frames = max(5, int(raw_msg.get("windowFrames", 30)))
-            alpha = float(raw_msg.get("alpha", 0.70))
-
-            if not frame_b64:
-                continue
-            if "," in frame_b64:
-                frame_b64 = frame_b64.split(",", 1)[1]
-
-            img_bytes = base64.b64decode(frame_b64)
-            arr = np.frombuffer(img_bytes, dtype=np.uint8)
-            frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            # The browser waits for a reply before sending again, so every message gets one
+            try:
+                raw_msg = await websocket.receive_json()
+                conf = float(raw_msg.get("conf", 0.25))
+                iou = float(raw_msg.get("iou", 0.45))
+                window_frames = min(600, max(5, int(raw_msg.get("windowFrames", 30))))
+                alpha = float(raw_msg.get("alpha", 0.70))
+                frame = _decode_frame(raw_msg.get("frame", ""))
+            except (ValueError, TypeError, AttributeError, KeyError, cv2.error):
+                frame = None
             if frame is None:
+                await websocket.send_json({"error": "Could not decode frame."})
                 continue
 
             h, w = frame.shape[:2]
             curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-            results = await asyncio.to_thread(
-                model.predict,
-                source=frame,
-                conf=conf,
-                iou=iou,
-                imgsz=640,
-                verbose=False,
-            )
+            try:
+                results = await asyncio.to_thread(predict_frame, model, frame, conf, iou)
+            except Exception:
+                logger.exception("Live inference failed")
+                await websocket.send_json({"error": "Inference failed."})
+                continue
 
             smoke_boxes = []
             detections_payload: List[Dict[str, Any]] = []
@@ -923,9 +989,7 @@ async def live_frame_inference(websocket: WebSocket):
                         area = float(bw * bh)
                         hist.append((float(xc), float(yc), area))
                         if len(hist) >= min(window_frames, 4):
-                            _x0, _y0, a0 = hist[0]
-                            growth = ((area - a0) / max(a0, 1.0)) * 100.0
-                            if growth > 5.0:
+                            if area_growth_percent(hist) > EXPANDING_GROWTH_PCT:
                                 expanding_count += 1
                                 tag = "EXPANDING"
                         else:
@@ -963,25 +1027,23 @@ async def live_frame_inference(websocket: WebSocket):
             prev_tracks = curr_tracks
 
             # Farneback Optical Flow Wind Estimation
-            wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
+            wind_vec = await asyncio.to_thread(estimate_smoke_wind, prev_gray, curr_gray, smoke_boxes)
             if wind_vec is not None:
                 wind_history.append(wind_vec)
 
-            wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
-            wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
-            # Blend with alpha if available
-            _ = alpha
-            wind_payload = vector_to_wind(wind_vx, wind_vy)
+            wind_mean = _mean_vector(wind_history)
+            wind_payload = vector_to_wind(*(wind_mean or (None, None)))
+
+            # Fuse each fire's own movement with the wind into its predicted spread
+            for det, track_id in zip(detections_payload, curr_tracks):
+                if det["classType"] == "fire":
+                    det["spread"] = spread_payload(_predict_spread(fire_history[track_id], wind_mean, alpha))
 
             t_now = time.perf_counter()
             fps = round(1.0 / max(t_now - t_prev, 1e-4), 1)
             t_prev = t_now
             prev_gray = curr_gray
             frame_idx += 1
-
-            if new_log_event:
-                RECENT_LOGS.insert(0, new_log_event)
-                del RECENT_LOGS[200:]
 
             await websocket.send_json(
                 {

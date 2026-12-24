@@ -17,13 +17,19 @@ export interface DetectionBox {
     height: number;
   };
   tag?: string;
+  /** Predicted spread (wind fused with fire movement); absent when it cannot be inferred */
+  spread?: SpreadVector | null;
 }
+
+export type SpreadVector = Pick<WindVector, 'directionLabel' | 'degrees' | 'speedKmh'>;
 
 export interface WindVector {
   directionLabel: 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
   degrees: number; // 0 = N, 45 = NE, 90 = E, etc.
   speedKmh: number;
   spreadRisk: RiskLevel;
+  /** false when no wind could be inferred (e.g. no smoke in view) */
+  known?: boolean;
 }
 
 export interface TelemetryLogEvent {

@@ -19,6 +19,44 @@ def classify_wind_strength(mag: float) -> str:
     return "Strong"
 
 
+EXPANDING_GROWTH_PCT = 10.0  # Area growth over the window that counts as "Expanding"
+MIN_SPREAD_MAGNITUDE = 0.1  # px/frame; below this the direction is only box jitter
+
+
+def fire_velocity(history):
+    """Mean fire-box displacement (vx, vy) in px/frame over a history of (xc, yc, area)."""
+    if len(history) < 2:
+        return None
+    x0, y0, _ = history[0]
+    x1, y1, _ = history[-1]
+    steps = len(history) - 1
+    return (x1 - x0) / steps, (y1 - y0) / steps
+
+
+def area_growth_percent(history) -> float:
+    a0, a1 = history[0][2], history[-1][2]
+    return ((a1 - a0) / max(a0, 1.0)) * 100.0
+
+
+def fuse_spread_vector(fire_vec, wind_vec, alpha: float):
+    """
+    Blend apparent wind and fire momentum: alpha * wind + (1 - alpha) * fire.
+
+    A source that is not available is left out and the other is used on its own.
+    Returns None when no spread direction can be inferred.
+    """
+    alpha = min(1.0, max(0.0, alpha))
+    sources = [(v, k) for v, k in ((wind_vec, alpha), (fire_vec, 1.0 - alpha)) if v is not None and k > 0.0]
+    if not sources:
+        return None
+    total = sum(k for _, k in sources)
+    vx = sum(v[0] * k for v, k in sources) / total
+    vy = sum(v[1] * k for v, k in sources) / total
+    if math.hypot(vx, vy) < MIN_SPREAD_MAGNITUDE:
+        return None
+    return vx, vy
+
+
 def draw_risk_cone(frame, origin, angle_rad: float, length: float, half_angle_deg: float = 20.0):
     """Draw a semi-transparent orange risk cone projecting predicted fire spread."""
     cx, cy = origin
@@ -73,7 +111,7 @@ def process_video_with_spread(
     conf: float = 0.25,
     iou: float = 0.45,
     window_frames: int = 30,
-    alpha: float = 0.6,
+    alpha: float = 0.7,
     show_live: bool = False, #nanti apus
     save_video: bool = True, #nanti apus
 ):
@@ -171,28 +209,22 @@ def process_video_with_spread(
                 status = "Tracking"
 
                 if len(fire_history[track_id]) == window_frames:
-                    x0, y0, a0 = fire_history[track_id][0]
-                    v_fire_x = (float(xc) - x0) / window_frames
-                    v_fire_y = (float(yc) - y0) / window_frames
-                    area_growth_pct = round(((area - a0) / max(a0, 1.0)) * 100.0, 1)
+                    area_growth_pct = round(area_growth_percent(fire_history[track_id]), 1)
 
-                    if area_growth_pct > 10.0:
+                    if area_growth_pct > EXPANDING_GROWTH_PCT:
                         status = "Expanding"
-                    elif area_growth_pct < -10.0:
+                    elif area_growth_pct < -EXPANDING_GROWTH_PCT:
                         status = "Receding"
                     else:
                         status = "Stable"
 
-                    if wind_vx is not None:
-                        vx_spread = alpha * v_fire_x + (1.0 - alpha) * wind_vx
-                        vy_spread = alpha * v_fire_y + (1.0 - alpha) * wind_vy
-                    else:
-                        vx_spread, vy_spread = v_fire_x, v_fire_y
-
-                    spread_rad = math.atan2(vy_spread, vx_spread)
-                    spread_angle_deg = round(math.degrees(spread_rad), 1)
-                    cone_len = min(max(60.0, max(bw, bh) * (1.0 + max(area_growth_pct, 0.0) / 100.0)), 220.0)
-                    draw_risk_cone(frame, (xc, yc), spread_rad, cone_len)
+                    wind_mean = (wind_vx, wind_vy) if wind_vx is not None else None
+                    spread_vec = fuse_spread_vector(fire_velocity(fire_history[track_id]), wind_mean, alpha)
+                    if spread_vec is not None:
+                        spread_rad = math.atan2(spread_vec[1], spread_vec[0])
+                        spread_angle_deg = round(math.degrees(spread_rad), 1)
+                        cone_len = min(max(60.0, max(bw, bh) * (1.0 + max(area_growth_pct, 0.0) / 100.0)), 220.0)
+                        draw_risk_cone(frame, (xc, yc), spread_rad, cone_len)
 
             cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
             label = f"ID:{track_id} {cls_name} {score:.2f} | {status}"
@@ -205,6 +237,8 @@ def process_video_with_spread(
                 "class_name": cls_name,
                 "confidence": round(score, 4),
                 "bbox_xyxy": [x1, y1, x2, y2],
+                "wind_vx": wind_vx,
+                "wind_vy": wind_vy,
                 "inferred_wind_angle_deg": wind_angle_deg,
                 "inferred_wind_strength": wind_strength,
                 "spread_angle_deg": spread_angle_deg,
@@ -257,7 +291,7 @@ def stream_video_with_spread(
     conf: float = 0.25,
     iou: float = 0.45,
     window_frames: int = 30,
-    alpha: float = 0.6,
+    alpha: float = 0.7,
 ):
     fire_history = defaultdict(lambda: deque(maxlen=window_frames))
     wind_history = deque(maxlen=15)
@@ -312,17 +346,20 @@ def stream_video_with_spread(
                 fire_history[track_id].append((float(xc), float(yc), area))
                 status = "Tracking"
                 if len(fire_history[track_id]) == window_frames:
-                    x0, y0, a0 = fire_history[track_id][0]
-                    vx_f, vy_f = (float(xc) - x0) / window_frames, (float(yc) - y0) / window_frames
-                    growth = ((area - a0) / max(a0, 1.0)) * 100.0
-                    status = "Expanding" if growth > 10.0 else "Receding" if growth < -10.0 else "Stable"
+                    growth = area_growth_percent(fire_history[track_id])
+                    status = (
+                        "Expanding" if growth > EXPANDING_GROWTH_PCT
+                        else "Receding" if growth < -EXPANDING_GROWTH_PCT
+                        else "Stable"
+                    )
                     if status == "Expanding":
                         expanding_count += 1
 
-                    vx_s = alpha * vx_f + (1 - alpha) * wind_vx if wind_vx is not None else vx_f
-                    vy_s = alpha * vy_f + (1 - alpha) * wind_vy if wind_vy is not None else vy_f
-                    cone_len = min(max(60.0, max(bw, bh) * (1.0 + max(growth, 0.0) / 100.0)), 220.0)
-                    draw_risk_cone(frame, (xc, yc), math.atan2(vy_s, vx_s), cone_len)
+                    wind_mean = (wind_vx, wind_vy) if wind_vx is not None else None
+                    spread_vec = fuse_spread_vector(fire_velocity(fire_history[track_id]), wind_mean, alpha)
+                    if spread_vec is not None:
+                        cone_len = min(max(60.0, max(bw, bh) * (1.0 + max(growth, 0.0) / 100.0)), 220.0)
+                        draw_risk_cone(frame, (xc, yc), math.atan2(spread_vec[1], spread_vec[0]), cone_len)
 
             cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
             cv2.putText(frame, f"ID:{track_id} {cls_name} {score:.2f} | {status}", (x1, max(y1 - 8, 20)),

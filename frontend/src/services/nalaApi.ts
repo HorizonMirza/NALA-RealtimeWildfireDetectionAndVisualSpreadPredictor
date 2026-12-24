@@ -51,6 +51,7 @@ export const INITIAL_DETECTIONS: DetectionBox[] = [
     confidence: 0.92,
     bbox: { x: 0.56, y: 0.55, width: 0.25, height: 0.31 },
     tag: 'HOTSPOT!',
+    spread: { directionLabel: 'NE', degrees: 45, speedKmh: 18 },
   },
 ];
 
@@ -122,6 +123,14 @@ export const INITIAL_WIND: WindVector = {
   degrees: 45,
   speedKmh: 18,
   spreadRisk: 'HIGH',
+};
+
+export const UNKNOWN_WIND: WindVector = {
+  directionLabel: 'N',
+  degrees: 0,
+  speedKmh: 0,
+  spreadRisk: 'LOW',
+  known: false,
 };
 
 const MOCK_LOG_TEMPLATES: Array<{
@@ -244,6 +253,7 @@ export function subscribeTelemetryStream(
           height: 0.31 + (Math.random() * 0.015 - 0.0075),
         },
         tag: 'HOTSPOT!',
+        spread: { directionLabel: windDir, degrees: Math.round(windDeg), speedKmh: windSpeed },
       },
     ];
 
@@ -300,34 +310,71 @@ export interface LiveFrameSocketHandle {
   disconnect: () => void;
 }
 
+const FRAME_REPLY_TIMEOUT_MS = 45_000;
+const MAX_RECONNECT_DELAY_MS = 15_000;
+
 /**
  * Opens a bidirectional WebSocket to FastAPI `/ws/frame` for real-time webcam YOLO26s inference.
+ * Reconnects with backoff until `disconnect()` is called.
  */
 export function openLiveFrameInferenceSocket(
   onUpdate: (snapshot: TelemetrySnapshot) => void
 ): LiveFrameSocketHandle {
   const frameWsUrl = WS_URL.replace(/\/ws\/telemetry\/?$/, '/ws/frame');
-  const ws = new WebSocket(frameWsUrl);
+  let ws: WebSocket;
   let awaitingResponse = false;
+  let stopped = false;
+  let failedAttempts = 0;
+  let replyTimer: number | undefined;
+  let reconnectTimer: number | undefined;
 
-  ws.onmessage = (event) => {
+  const clearAwaiting = () => {
     awaitingResponse = false;
-    try {
-      const parsed = JSON.parse(event.data) as TelemetrySnapshot;
-      onUpdate(parsed);
-    } catch (err) {
-      console.error('[NALA] Invalid frame inference JSON:', err);
-    }
+    window.clearTimeout(replyTimer);
   };
 
-  ws.onerror = () => {
-    awaitingResponse = false;
+  const connect = () => {
+    const socket = new WebSocket(frameWsUrl);
+    ws = socket;
+
+    socket.onmessage = (event) => {
+      if (stopped || socket !== ws) return;
+      clearAwaiting();
+      failedAttempts = 0;
+      try {
+        const parsed = JSON.parse(event.data) as TelemetrySnapshot | { error: string };
+        if ('error' in parsed) {
+          console.warn('[NALA] Frame skipped by backend:', parsed.error);
+          return;
+        }
+        onUpdate(parsed);
+      } catch (err) {
+        console.error('[NALA] Invalid frame inference JSON:', err);
+      }
+    };
+
+    socket.onclose = () => {
+      if (socket === ws) scheduleReconnect();
+    };
   };
+
+  const scheduleReconnect = () => {
+    clearAwaiting();
+    if (stopped) return;
+    const delay = Math.min(MAX_RECONNECT_DELAY_MS, 1000 * 2 ** failedAttempts);
+    failedAttempts += 1;
+    window.clearTimeout(reconnectTimer);
+    reconnectTimer = window.setTimeout(connect, delay);
+  };
+
+  connect();
 
   return {
     sendFrame: (frameBase64: string, params: InferenceParams) => {
-      if (ws.readyState !== WebSocket.OPEN || awaitingResponse) return false;
+      if (stopped || ws.readyState !== WebSocket.OPEN || awaitingResponse) return false;
       awaitingResponse = true;
+      const socket = ws;
+      replyTimer = window.setTimeout(() => socket.close(), FRAME_REPLY_TIMEOUT_MS);
       ws.send(
         JSON.stringify({
           frame: frameBase64,
@@ -341,7 +388,9 @@ export function openLiveFrameInferenceSocket(
     },
     isBusy: () => awaitingResponse,
     disconnect: () => {
-      awaitingResponse = false;
+      stopped = true;
+      clearAwaiting();
+      window.clearTimeout(reconnectTimer);
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         ws.close();
       }
@@ -362,6 +411,7 @@ export async function uploadMediaForDetection(
   totalEvents?: number;
   wind?: WindVector;
   hasTrackedVideo?: boolean;
+  resultId?: string;
   message: string;
 }> {
   if (USE_MOCK) {
@@ -517,18 +567,6 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
 }
 
 /**
- * Requests tracked video from FastAPI in live mode.
- * In Mock Mode, DroneViewport handles direct Canvas WebM/PNG recording.
- */
-export async function fetchBackendTrackedVideo(): Promise<Blob> {
-  const response = await fetch(`${API_BASE_URL}/api/export/video`);
-  if (!response.ok) {
-    throw new Error(`Backend video export failed (${response.status})`);
-  }
-  return response.blob();
-}
-
-/**
  * Sends the uploaded video + current 4 slider parameters to FastAPI
  * to render the ENTIRE duration with YOLO26s + Farneback Optical Flow analysis,
  * reporting live server-side render progress (0-100%).
@@ -552,6 +590,9 @@ export async function exportBackendAnnotatedVideo(
   });
 
   if (!startRes.ok) {
+    if (startRes.status !== 404) {
+      throw new Error(`Export could not start (${startRes.status})`);
+    }
     // Fallback to direct synchronous endpoint if older backend is running
     const fallbackRes = await fetch(`${API_BASE_URL}/api/export/annotated-video`, {
       method: 'POST',

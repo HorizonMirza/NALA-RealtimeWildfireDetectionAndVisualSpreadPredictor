@@ -49,7 +49,7 @@ export function TelemetryPanel({
   const localizedDir =
     t.dirMap[wind.directionLabel as keyof typeof t.dirMap] ?? wind.directionLabel;
 
-  const windDisplay = isStreaming
+  const windDisplay = isStreaming && wind.known !== false
     ? `${localizedDir} ${wind.speedKmh} km/h`
     : t.unknown;
 
@@ -125,7 +125,7 @@ export function TelemetryPanel({
               </p>
             </div>
             <span className="bg-pop-yellow text-on-pop-yellow border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-              {isStreaming ? riskLabel : '-'}
+              {isStreaming && wind.known !== false ? riskLabel : '-'}
             </span>
           </article>
         </div>

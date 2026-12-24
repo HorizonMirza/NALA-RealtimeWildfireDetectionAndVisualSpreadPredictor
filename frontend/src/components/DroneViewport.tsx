@@ -5,7 +5,7 @@ import type {
   FeedMode,
   RiskLevel,
   UploadedMedia,
-  WindVector,
+  SpreadVector,
 } from '../types/nala';
 import { formatNalaFilename, triggerBrowserDownload } from '../services/nalaApi';
 import type { TranslationStrings } from '../i18n/translations';
@@ -25,9 +25,7 @@ interface DroneViewportProps {
   resolution: string;
   coordinates: DroneCoordinates;
   onCoordinatesChange: (next: DroneCoordinates) => void;
-  wind: WindVector;
   spreadWindowFrames: number;
-  windAlpha: number;
   onWebcamFrame?: (frameBase64: string) => void;
   t?: TranslationStrings;
   className?: string;
@@ -71,7 +69,7 @@ function drawSpreadVector(
   len: number,
   width: number,
   height: number,
-  wind: WindVector,
+  spread: SpreadVector,
   t?: TranslationStrings
 ) {
   const tipX = startX + Math.cos(rad) * len;
@@ -118,9 +116,9 @@ function drawSpreadVector(
   // Non-overlapping Spread Tag past the arrow tip
   const spreadLabel = t?.spreadLabel ?? 'SPREAD';
   const dirLabel =
-    (t?.dirMap?.[wind.directionLabel as keyof typeof t.dirMap] as string | undefined) ??
-    wind.directionLabel;
-  const spreadTag = `${spreadLabel} → ${dirLabel} (${wind.speedKmh} KM/H)`;
+    (t?.dirMap?.[spread.directionLabel as keyof typeof t.dirMap] as string | undefined) ??
+    spread.directionLabel;
+  const spreadTag = `${spreadLabel} → ${dirLabel} (${spread.speedKmh} KM/H)`;
   ctx.font = '700 10px "JetBrains Mono", monospace';
   const tagW = ctx.measureText(spreadTag).width + 14;
   const tagH = 19;
@@ -166,18 +164,13 @@ function drawComicDetections(
   width: number,
   height: number,
   detections: DetectionBox[],
-  wind: WindVector,
   spreadWindowFrames: number,
-  windAlpha: number,
   t?: TranslationStrings,
   coverRect?: CoverRect
 ) {
   const rect = coverRect ?? { offsetX: 0, offsetY: 0, drawW: width, drawH: height };
-  const rad = ((wind.degrees - 90) * Math.PI) / 180;
-  const baseReach = Math.min(width, height) * (0.14 + (wind.speedKmh / 45) * 0.12);
+  const minDim = Math.min(width, height);
   const windowFactor = 0.75 + (spreadWindowFrames / 120) * 0.45;
-  const alphaFactor = 0.8 + windAlpha * 0.35;
-  const arrowLen = Math.min(Math.min(width, height) * 0.28, baseReach * windowFactor * alphaFactor);
 
   for (const det of detections) {
     const x = Math.round(rect.offsetX + det.bbox.x * rect.drawW);
@@ -204,8 +197,11 @@ function drawComicDetections(
     drawPillTag(ctx, x, labelY, fullLabel, boxColor, textColor, w);
 
     // BX3: Clean Fire Spread Vector
-    if (isFire) {
-      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, wind, t);
+    if (isFire && det.spread) {
+      const rad = ((det.spread.degrees - 90) * Math.PI) / 180;
+      const baseReach = minDim * (0.14 + (det.spread.speedKmh / 45) * 0.12);
+      const arrowLen = Math.min(minDim * 0.28, baseReach * windowFactor);
+      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, t);
     }
   }
 }
@@ -219,9 +215,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       onWebcamError,
       detections,
       coordinates,
-      wind,
       spreadWindowFrames,
-      windAlpha,
       onWebcamFrame,
       t,
       className = 'md:col-span-2 lg:col-span-6',
@@ -393,9 +387,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           rect.width,
           rect.height,
           detections,
-          wind,
           spreadWindowFrames,
-          windAlpha,
           t,
           coverRect
         );
@@ -407,9 +399,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       return () => observer.disconnect();
     }, [
       detections,
-      wind,
       spreadWindowFrames,
-      windAlpha,
       t,
       feedMode,
       webcamActive,
@@ -456,7 +446,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             ctx.drawImage(imgRef.current, 0, 0, width, height);
           }
 
-          drawComicDetections(ctx, width, height, detections, wind, spreadWindowFrames, windAlpha, t);
+          drawComicDetections(ctx, width, height, detections, spreadWindowFrames, t);
 
           ctx.fillStyle = '#FAF5E8';
           ctx.fillRect(14, height - 38, 330, 26);

@@ -30,6 +30,6 @@ flowchart LR
 - `src/components/DroneViewport.tsx`: Renders media + DPR-aware Canvas 2D bounding boxes and handles WebM/PNG export via `MediaRecorder` / `toBlob`.
 
 ## 4. Backend & Database Integration Points
-- **REST Endpoints:** `GET /health`, `POST /api/detect/upload`, `GET /api/export/log`, `GET /api/export/video`.
+- **REST Endpoints:** `GET /health`, `POST /api/detect/upload`, `POST /api/export/annotated-video/start`, `GET /api/export/log/{resultId}`, `GET /api/export/video/{resultId}`. Results expire after `RESULT_TTL_MINUTES`.
 - **WebSocket:** `WS /ws/telemetry` emitting `TelemetrySnapshot` JSON frames.
 - **PostgreSQL Tables:** `patrol_sessions`, `detections`, `wind_readings`, `telemetry_logs`.

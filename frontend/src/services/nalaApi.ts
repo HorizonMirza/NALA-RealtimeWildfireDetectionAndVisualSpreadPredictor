@@ -602,7 +602,6 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
 export async function exportBackendAnnotatedVideo(
   file: File,
   params: InferenceParams,
-  headingDeg: number | null,
   onProgress?: (pct: number) => void
 ): Promise<Blob> {
   const formData = new FormData();
@@ -611,7 +610,6 @@ export async function exportBackendAnnotatedVideo(
   formData.append('iou', String(params.iou));
   formData.append('window_frames', String(params.windowFrames));
   formData.append('alpha', String(params.alpha));
-  if (headingDeg !== null) formData.append('heading', String(headingDeg));
 
   onProgress?.(3);
   const startRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/start`, {

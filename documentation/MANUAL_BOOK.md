@@ -63,7 +63,7 @@ Terdapat 4 kontrol utama di bilah merah bagian atas:
 
 ### 3.3 Tata Letak Dashboard (`/app`)
 Dashboard dibagi menjadi 3 kolom utama (otomatis menyesuaikan tumpukan 1 kolom di HP dan 2 kolom di Tablet):
-1. **Panel Kiri (Kontrol & Pengaturan):** Pengalih mode (`LIVE STREAM` / `OFFLINE UPLOAD`), area unggah media, 4 slider pengaturan AI + tombol `RESET DEFAULT`, kotak **`DRONE DATA`** (`DATA DRONE`) opsional, serta tombol aksi utama.
+1. **Panel Kiri (Kontrol & Pengaturan):** Pengalih mode (`LIVE STREAM` / `OFFLINE UPLOAD`), area unggah media, 4 slider pengaturan AI + tombol `RESET DEFAULT`, serta tombol aksi utama.
 2. **Panel Tengah (Viewport Utama):** Menampilkan siaran kamera atau foto/video unggahan lengkap dengan lapisan (*overlay*) kotak deteksi dan panah prediksi sebaran.
 3. **Panel Kanan (Telemetri & Log):** Menampilkan kartu metrik (*Live FPS*, *Active Detections* / *Total Logged Events*, *Expanding Hotspots*, *Inferred Wind*) dan tabel **Event Log Table** secara real-time.
 
@@ -118,16 +118,6 @@ Klik tombol **`↺ RESET DEFAULT`** di bawah slider keempat untuk langsung menge
 | **Deteksi Dini (Drone tinggi / asap jauh)** | `0.20` | `0.45` | `20F` | `0.75` |
 | **Webcam Ruangan (Anti *false alarm*)** | `0.45` | `0.40` | `40F` | `0.50` |
 
-### Data Drone (Opsional)
-Kotak **`DRONE DATA`** (`DATA DRONE`) di bawah Settings boleh dikosongkan. Isi jika datanya diketahui:
-
-| Isian | Fungsi |
-| :--- | :--- |
-| **Heading** (`Arah Kamera`) | Arah kompas yang dihadapi kamera, `0–360°` (0 = Utara, 90 = Timur). Jika diisi, arah angin dan sebaran memakai mata angin. Jika kosong, arah ditulis menurut layar, misalnya `KANAN ATAS`. |
-| **Altitude, Lat, Lon** (`Ketinggian`, `Lat`, `Lon`) | Hanya dicetak pada label foto hasil `SAVE RESULT`. Isian yang kosong tidak dicetak. |
-
-Perbarui **Arah Kamera** jika drone berputar. Nilainya berlaku untuk seluruh video yang disimpan. Arah mata angin paling tepat saat kamera menghadap miring atau tegak lurus ke bawah.
-
 ---
 
 ## 7. Menyimpan & Mengekspor Hasil Analisa
@@ -150,11 +140,8 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 - **Kotak Kuning (`SMOKE` / `ASAP`):** Menunjukkan kepulan asap yang juga digunakan sebagai area pembacaan arah angin oleh *Farneback Optical Flow*.
 - **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatannya (`KM/H`).
 - **Angka `KM/H`:** Perkiraan relatif dari gerakan piksel, bukan hasil alat ukur angin. Gunakan untuk membandingkan cepat atau lambat, bukan sebagai kecepatan sebenarnya.
-- **Gerakan Kamera:** Gerakan drone (geser, putar, maju) dikurangi otomatis dari perhitungan. Hasilnya kurang andal jika latar polos atau asap menutupi hampir seluruh gambar.
-- **Arah Menurut Layar** (saat **Arah Kamera** kosong): `ATAS`, `KANAN ATAS`, `KANAN`, dan seterusnya.
-- **Arah Mata Angin** (saat **Arah Kamera** diisi):
-  - Inggris: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`
-  - Indonesia: `U` (Utara), `TL` (Timur Laut), `T` (Timur), `TG` (Tenggara), `S` (Selatan), `BD` (Barat Daya), `B` (Barat), `BL` (Barat Laut)
+- **Gerakan Kamera:** Gerakan drone ikut terbaca sebagai angin. Untuk melihat arah asap yang sebenarnya, tahan drone diam di udara.
+- **Arah Menurut Layar:** `ATAS`, `KANAN ATAS`, `KANAN`, dan seterusnya.
 - **Label Tingkat Risiko:** `LOW` (`RENDAH`), `MODERATE` (`SEDANG`), `HIGH` (`TINGGI`), dan `EXTREME` (`EKSTREM`).
 
 ---

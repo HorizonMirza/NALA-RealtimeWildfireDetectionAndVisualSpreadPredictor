@@ -430,7 +430,6 @@ def _run_export_job(
     iou: float,
     window_frames: int,
     alpha: float,
-    heading: Optional[float],
 ):
     job = RESULTS[job_id]
 
@@ -445,7 +444,6 @@ def _run_export_job(
             out_video_path,
             window_frames,
             alpha,
-            heading,
             progress_cb=on_progress,
         )
         job.update(status="done", progress=100, finished_at=time.time())
@@ -465,7 +463,6 @@ def start_annotated_video_export(
     iou: float = Form(0.45),
     window_frames: int = Form(30),
     alpha: float = Form(0.70),
-    heading: Optional[float] = Form(None),
 ):
     tmp_video_path = _save_upload_to_temp(file)
     job_id = _new_result(status="processing", progress=2)
@@ -478,7 +475,6 @@ def start_annotated_video_export(
         iou,
         window_frames,
         alpha,
-        heading,
     )
     return {"jobId": job_id}
 
@@ -507,12 +503,11 @@ def export_full_annotated_video(
     iou: float = Form(0.45),
     window_frames: int = Form(30),
     alpha: float = Form(0.70),
-    heading: Optional[float] = Form(None),
 ):
     """Processes the full duration of the uploaded video and returns the annotated MP4."""
     tmp_video_path = _save_upload_to_temp(file)
     job_id = _new_result(status="processing", progress=2)
-    _run_export_job(job_id, tmp_video_path, RESULTS[job_id]["path"], conf, iou, window_frames, alpha, heading)
+    _run_export_job(job_id, tmp_video_path, RESULTS[job_id]["path"], conf, iou, window_frames, alpha)
     if RESULTS[job_id]["status"] != "done":
         raise HTTPException(status_code=500, detail="Failed to render annotated video.")
     return _video_response(job_id)

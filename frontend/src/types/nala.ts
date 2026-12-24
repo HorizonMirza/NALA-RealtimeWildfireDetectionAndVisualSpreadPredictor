@@ -45,14 +45,6 @@ export interface TelemetryLogEvent {
   sector?: string;
 }
 
-/** Typed in by the operator; null means not given */
-export interface FlightInfo {
-  headingDeg: number | null;
-  altitudeMeters: number | null;
-  lat: number | null;
-  lon: number | null;
-}
-
 /** Problems shown to the operator; each has a text in i18n under `notices` */
 export type NoticeKey =
   | 'cameraDenied'

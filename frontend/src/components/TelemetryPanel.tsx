@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { FeedMode, TelemetryLogEvent, WindVector } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
-import { directionText, type Orientation } from '../utils/direction';
+import { directionText } from '../utils/direction';
 
 interface TelemetryPanelProps {
   t: TranslationStrings;
@@ -11,7 +11,6 @@ interface TelemetryPanelProps {
   expandingHotspots: number;
   totalEvents: number;
   wind: WindVector;
-  orientation: Orientation;
   isStreaming: boolean;
   logs: TelemetryLogEvent[];
   onExportCsv: () => void;
@@ -26,7 +25,6 @@ export function TelemetryPanel({
   expandingHotspots,
   totalEvents,
   wind,
-  orientation,
   isStreaming,
   logs,
   onExportCsv,
@@ -50,7 +48,7 @@ export function TelemetryPanel({
           : t.riskLow;
 
   const windDisplay = isStreaming && wind.known !== false
-    ? `${directionText(wind.degrees, orientation, t)} ${wind.speedKmh} km/h`
+    ? `${directionText(wind.degrees, t)} ${wind.speedKmh} km/h`
     : t.unknown;
 
   return (

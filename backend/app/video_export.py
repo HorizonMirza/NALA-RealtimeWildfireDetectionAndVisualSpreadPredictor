@@ -126,12 +126,10 @@ def render_annotated_video(
     output_video_path: str,
     window_frames: int,
     alpha: float,
-    heading: Optional[float] = None,
     progress_cb: Optional[Callable[[int], None]] = None,
 ) -> int:
     """
     Processes the whole video with `detect` and the spread engine and writes an annotated MP4.
-    `heading` is the compass direction at the top of the frame, if the pilot knows it.
     """
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -207,7 +205,7 @@ def render_annotated_video(
                         min(min_dim * 0.28, base_reach * window_factor),
                         w,
                         h,
-                        direction_label(spread["degrees"], heading),
+                        direction_label(spread["degrees"]),
                         spread["speedKmh"],
                     )
 

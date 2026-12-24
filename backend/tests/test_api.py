@@ -53,7 +53,7 @@ def test_video_results_are_only_reachable_by_their_id(client, video_bytes):
 
 def test_export_job_renders_every_frame(client, video_bytes, tmp_path):
     job_id = client.post(
-        "/api/export/annotated-video/start", files=clip(video_bytes), data={"heading": "90"}
+        "/api/export/annotated-video/start", files=clip(video_bytes)
     ).json()["jobId"]
     assert wait_for_export(client, job_id)["status"] == "done"
     out = tmp_path / "download.mp4"

@@ -61,7 +61,7 @@ Open <http://localhost:5173>. Tests and production setup are described in [DEPLO
 
 - On the validation split, the deployed YOLO26s weights reach mAP@0.5 = 0.62, precision 0.71, and recall 0.58, so some fires and smoke are missed. Test results are not measured yet; see [EVALUATION.md](documentation/EVALUATION.md).
 - Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
-- Directions are relative to the screen unless you enter the camera heading.
+- Directions are relative to the screen, not compass points. Camera movement counts as wind, so a moving drone changes the wind reading.
 
 NALA is a decision aid, not a replacement for official fire warnings.
 
@@ -73,7 +73,6 @@ NALA is a decision aid, not a replacement for official fire warnings.
 | **Live Stream (`/app`)** | Real-time webcam/drone WebSocket feed & mobile front/back camera switch |
 | **Offline Upload (`/app`)** | Photo & video analysis with synced playback and live slider re-detection |
 | **Detection Settings** | Confidence, IoU, Spread Window, Wind Weight ($\alpha$), and `RESET DEFAULT` |
-| **Drone Data** | Optional camera heading, altitude, and coordinates |
 | **Telemetry & Event Log** | Live FPS, active detections, expanding hotspots, wind vector, and log table |
 | **Save & Export** | Annotated `.mp4` / `.png` download (`0%`–`100%`) and Pop-Art Excel `.xls` export |
 | **404 Page** | Custom Pop-Art radar signal-lost fallback with quick return to `/welcome` |
@@ -95,7 +94,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 ├── backend/                              # FastAPI + YOLO26s AI inference server
 │   ├── app/
 │   │   ├── main.py                       # REST & WebSocket (/ws/frame) API
-│   │   ├── spread_engine.py              # Tracking, camera-motion compensation, wind & spread
+│   │   ├── spread_engine.py              # Tracking, wind & spread estimation
 │   │   ├── spread_tracker.py             # YOLO26s adapter & command-line tool
 │   │   ├── video_export.py               # Annotated MP4 rendering
 │   │   └── limits.py                     # Rate limits

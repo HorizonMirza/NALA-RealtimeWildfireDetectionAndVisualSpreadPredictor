@@ -1,7 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type {
   DetectionBox,
-  FlightInfo,
   FeedMode,
   NoticeKey,
   RiskLevel,
@@ -10,7 +9,7 @@ import type {
 } from '../types/nala';
 import { formatNalaFilename, triggerBrowserDownload } from '../services/nalaApi';
 import type { TranslationStrings } from '../i18n/translations';
-import { directionText, type Orientation } from '../utils/direction';
+import { directionText } from '../utils/direction';
 import { StatusBanner } from './StatusBanner';
 
 export interface DroneViewportHandle {
@@ -26,9 +25,6 @@ interface DroneViewportProps {
   riskLevel: RiskLevel;
   fps: number;
   resolution: string;
-  flightInfo: FlightInfo;
-  orientation: Orientation;
-  onMirrorChange: (mirrored: boolean) => void;
   onMediaError: () => void;
   statusMessage: string | null;
   onDismissStatus?: () => void;
@@ -77,7 +73,6 @@ function drawSpreadVector(
   width: number,
   height: number,
   spread: SpreadVector,
-  orientation: Orientation,
   t: TranslationStrings
 ) {
   const tipX = startX + Math.cos(rad) * len;
@@ -123,7 +118,7 @@ function drawSpreadVector(
 
   // Non-overlapping Spread Tag past the arrow tip
   const spreadLabel = t.spreadLabel;
-  const dirLabel = directionText(spread.degrees, orientation, t);
+  const dirLabel = directionText(spread.degrees, t);
   const spreadTag = `${spreadLabel} → ${dirLabel} (${spread.speedKmh} KM/H)`;
   ctx.font = '700 10px "JetBrains Mono", monospace';
   const tagW = ctx.measureText(spreadTag).width + 14;
@@ -167,22 +162,12 @@ function computeCoverRect(
   return { offsetX: 0, offsetY: (containerH - drawH) / 2, drawW, drawH };
 }
 
-/** Only what the operator entered; exports never carry made-up positions. */
-function flightCaption({ headingDeg, altitudeMeters, lat, lon }: FlightInfo): string {
-  const parts: string[] = [];
-  if (headingDeg !== null) parts.push(`HDG ${Math.round(headingDeg) % 360}°`);
-  if (altitudeMeters !== null) parts.push(`ALT ${altitudeMeters}m`);
-  if (lat !== null && lon !== null) parts.push(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
-  return parts.length > 0 ? `NALA // ${parts.join(' | ')}` : 'NALA';
-}
-
 function drawComicDetections(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   detections: DetectionBox[],
   spreadWindowFrames: number,
-  orientation: Orientation,
   t: TranslationStrings,
   coverRect?: CoverRect
 ) {
@@ -219,7 +204,7 @@ function drawComicDetections(
       const rad = ((det.spread.degrees - 90) * Math.PI) / 180;
       const baseReach = minDim * (0.14 + (det.spread.speedKmh / 45) * 0.12);
       const arrowLen = Math.min(minDim * 0.28, baseReach * windowFactor);
-      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, orientation, t);
+      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, t);
     }
   }
 }
@@ -232,9 +217,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       webcamEnabled,
       onWebcamError,
       detections,
-      flightInfo,
-      orientation,
-      onMirrorChange,
       onMediaError,
       statusMessage,
       onDismissStatus,
@@ -303,8 +285,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
         }
       };
     }, [feedMode, webcamEnabled, facingMode, onWebcamError]);
-
-    useEffect(() => onMirrorChange(isMirrored), [isMirrored, onMirrorChange]);
 
     useEffect(() => {
       const videoEl = webcamVideoRef.current;
@@ -413,7 +393,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           rect.height,
           detections,
           spreadWindowFrames,
-          orientation,
           t,
           coverRect
         );
@@ -426,7 +405,6 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     }, [
       detections,
       spreadWindowFrames,
-      orientation,
       t,
       feedMode,
       webcamActive,
@@ -473,11 +451,11 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             ctx.drawImage(imgRef.current, 0, 0, width, height);
           }
 
-          drawComicDetections(ctx, width, height, detections, spreadWindowFrames, orientation, t);
+          drawComicDetections(ctx, width, height, detections, spreadWindowFrames, t);
 
           ctx.font = '700 11px "JetBrains Mono", monospace';
           ctx.textBaseline = 'middle';
-          const caption = flightCaption(flightInfo);
+          const caption = 'NALA';
           const captionW = ctx.measureText(caption).width + 16;
           ctx.fillStyle = '#FAF5E8';
           ctx.fillRect(14, height - 38, captionW, 26);

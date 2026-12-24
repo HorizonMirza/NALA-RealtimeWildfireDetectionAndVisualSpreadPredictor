@@ -66,11 +66,6 @@ export const TRANSLATIONS = {
     exportCsvTooltip: 'Export Detection Log to Excel (.xls)',
     spreadLabel: 'SPREAD',
     goBadge: 'GO!',
-    flightInfo: 'DRONE DATA (OPTIONAL)',
-    heading: 'Heading',
-    headingTooltip:
-      'Compass direction the camera faces. Without it, directions are shown relative to the screen.',
-    altitude: 'Altitude',
     closeNotice: 'Close message',
     notices: {
       cameraDenied: 'Camera could not start. Allow camera access in the browser, then try again.',
@@ -98,7 +93,6 @@ export const TRANSLATIONS = {
       left: 'LEFT',
       upLeft: 'UP-LEFT',
     },
-    dirMap: { N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SW', W: 'W', NW: 'NW' },
   },
   id: {
     subtitle: 'DETEKSI KEBAKARAN HUTAN REALTIME & PREDIKTOR SEBARAN VISUAL',
@@ -165,11 +159,6 @@ export const TRANSLATIONS = {
     exportCsvTooltip: 'Ekspor Log Deteksi ke Excel (.xls)',
     spreadLabel: 'SEBARAN',
     goBadge: 'GAS!',
-    flightInfo: 'DATA DRONE (OPSIONAL)',
-    heading: 'Arah Kamera',
-    headingTooltip:
-      'Arah kompas yang dihadapi kamera. Jika kosong, arah ditampilkan relatif terhadap layar.',
-    altitude: 'Ketinggian',
     closeNotice: 'Tutup pesan',
     notices: {
       cameraDenied: 'Kamera tidak bisa menyala. Izinkan akses kamera di browser, lalu coba lagi.',
@@ -197,7 +186,6 @@ export const TRANSLATIONS = {
       left: 'KIRI',
       upLeft: 'KIRI ATAS',
     },
-    dirMap: { N: 'U', NE: 'TL', E: 'T', SE: 'TG', S: 'S', SW: 'BD', W: 'B', NW: 'BL' },
   },
 } as const;
 

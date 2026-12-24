@@ -1,8 +1,8 @@
 """
-Camera-motion compensation, fire tracking, wind estimation and spread prediction.
+Fire tracking, wind estimation and spread prediction.
 
-Everything here works in image space. Angles are clockwise from the top of the frame;
-`direction_label` turns them into compass points once the camera heading is known.
+Everything here works in image space, and angles are clockwise from the top of the frame.
+Movement of the camera itself is deliberately not removed: it counts as wind, too.
 Only OpenCV and NumPy are needed, so this module can be tested without the YOLO weights.
 """
 
@@ -21,23 +21,16 @@ WIND_SMOOTHING_FRAMES = 15
 MAX_MISSED_FRAMES = 10  # A track survives this many frames without a detection
 
 ANALYSIS_WIDTH = 640  # Wider frames are scaled down, so speeds do not depend on the resolution
-MIN_BACKGROUND_POINTS = 12
-MIN_BACKGROUND_INLIERS = 0.5
-MIN_CAMERA_SHIFT = 0.3  # px; smaller shifts are estimation noise on a still camera
-
-IDENTITY = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
 
 Vector = Tuple[float, float]
 Box = Tuple[float, float, float, float]
 
-COMPASS_LABELS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 SCREEN_LABELS = ("UP", "UP-RIGHT", "RIGHT", "DOWN-RIGHT", "DOWN", "DOWN-LEFT", "LEFT", "UP-LEFT")
 
 
-def direction_label(degrees: float, heading: Optional[float] = None) -> str:
-    """Compass point when the camera heading is known, otherwise the direction on screen."""
-    labels = SCREEN_LABELS if heading is None else COMPASS_LABELS
-    return labels[int(((degrees + (heading or 0.0)) % 360.0) / 45.0 + 0.5) % 8]
+def direction_label(degrees: float) -> str:
+    """Where an angle points on screen."""
+    return SCREEN_LABELS[int((degrees % 360.0) / 45.0 + 0.5) % 8]
 
 
 def classify_wind_strength(mag: float) -> str:
@@ -57,65 +50,6 @@ def box_iou(a: Box, b: Box) -> float:
     area_a = max(1.0, (ax2 - ax1) * (ay2 - ay1))
     area_b = max(1.0, (bx2 - bx1) * (by2 - by1))
     return inter / (area_a + area_b - inter)
-
-
-# --- Camera motion ---------------------------------------------------------------------
-
-
-def estimate_camera_motion(prev_gray, curr_gray, moving_boxes: Sequence[Box]) -> np.ndarray:
-    """
-    2x3 transform that maps background points of the previous frame onto the current one.
-
-    Fire and smoke boxes are masked out so that only the scenery is measured. Returns the
-    identity (camera treated as still) when the background has too little texture.
-    """
-    if prev_gray is None or prev_gray.shape != curr_gray.shape:
-        return IDENTITY.copy()
-
-    pad = 4
-    mask = np.full(prev_gray.shape, 255, dtype=np.uint8)
-    for x1, y1, x2, y2 in moving_boxes:
-        mask[max(0, int(y1) - pad) : max(0, int(y2) + pad), max(0, int(x1) - pad) : max(0, int(x2) + pad)] = 0
-
-    points = cv2.goodFeaturesToTrack(prev_gray, maxCorners=300, qualityLevel=0.01, minDistance=8, mask=mask)
-    if points is None or len(points) < MIN_BACKGROUND_POINTS:
-        return IDENTITY.copy()
-    moved, status, _ = cv2.calcOpticalFlowPyrLK(prev_gray, curr_gray, points, None, winSize=(21, 21), maxLevel=3)
-    if moved is None:
-        return IDENTITY.copy()
-    ok = status.ravel() == 1
-    if int(ok.sum()) < MIN_BACKGROUND_POINTS:
-        return IDENTITY.copy()
-
-    matrix, inliers = cv2.estimateAffinePartial2D(
-        points[ok], moved[ok], method=cv2.RANSAC, ransacReprojThreshold=1.5
-    )
-    if matrix is None or inliers is None or float(inliers.mean()) < MIN_BACKGROUND_INLIERS:
-        return IDENTITY.copy()
-
-    matrix = matrix.astype(np.float64)
-    h, w = curr_gray.shape[:2]
-    corners = np.array([[0, 0], [w, 0], [0, h], [w, h]], dtype=np.float64)
-    shift = np.abs(corners @ matrix[:, :2].T + matrix[:, 2] - corners).max()
-    return matrix if shift >= MIN_CAMERA_SHIFT else IDENTITY.copy()
-
-
-def is_identity(matrix: np.ndarray) -> bool:
-    return bool(np.array_equal(matrix, IDENTITY))
-
-
-def _transform_point(matrix: np.ndarray, x: float, y: float) -> Vector:
-    return (
-        float(matrix[0, 0] * x + matrix[0, 1] * y + matrix[0, 2]),
-        float(matrix[1, 0] * x + matrix[1, 1] * y + matrix[1, 2]),
-    )
-
-
-def _transform_box(matrix: np.ndarray, box: Box) -> Box:
-    x1, y1, x2, y2 = box
-    corners = [_transform_point(matrix, x, y) for x, y in ((x1, y1), (x2, y1), (x1, y2), (x2, y2))]
-    xs, ys = [c[0] for c in corners], [c[1] for c in corners]
-    return min(xs), min(ys), max(xs), max(ys)
 
 
 # --- Wind and spread -------------------------------------------------------------------
@@ -242,12 +176,11 @@ class _Track:
 class FrameAnalysis:
     detections: List[TrackedDetection]
     wind: Optional[Vector]
-    camera_motion: np.ndarray  # Previous -> current frame, at the analysis scale
 
 
 class SpreadEngine:
     """
-    Tracks fires and wind over one video stream, with the camera's own movement removed.
+    Tracks fires and wind over one video stream.
 
     Boxes go in and come out in frame pixels. Wind and spread vectors are in px/frame of a
     frame scaled down to ANALYSIS_WIDTH.
@@ -255,7 +188,6 @@ class SpreadEngine:
 
     def __init__(self) -> None:
         self._prev_gray = None
-        self._prev_moving_boxes: List[Box] = []
         self._tracks: Dict[int, _Track] = {}
         self._histories: Dict[int, deque] = {}
         self._wind: deque = deque(maxlen=WIND_SMOOTHING_FRAMES)
@@ -270,11 +202,8 @@ class SpreadEngine:
             gray = cv2.resize(gray, (ANALYSIS_WIDTH, max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
             detections = [replace(d, box=tuple(v * scale for v in d.box)) for d in detections]
 
-        motion = estimate_camera_motion(self._prev_gray, gray, self._prev_moving_boxes)
-        self._stabilise(motion)
-
         smoke_boxes = [d.box for d in detections if d.cls_type == "smoke"]
-        wind_sample = estimate_smoke_wind(self._aligned_previous(motion), gray, smoke_boxes)
+        wind_sample = estimate_smoke_wind(self._prev_gray, gray, smoke_boxes)
         if wind_sample is not None:
             self._wind.append(wind_sample)
         wind = tuple(float(v) for v in np.mean(self._wind, axis=0)) if self._wind else None
@@ -285,29 +214,9 @@ class SpreadEngine:
                 self._update_fire(det, window_frames, wind, alpha)
 
         self._prev_gray = gray
-        self._prev_moving_boxes = [d.box for d in detections]
         for det in tracked:
             det.box = tuple(v / scale for v in det.box)
-        return FrameAnalysis(tracked, wind, motion)
-
-    def _stabilise(self, motion: np.ndarray) -> None:
-        """Carry stored positions into the current frame's coordinates."""
-        if is_identity(motion):
-            return
-        zoom = abs(float(np.linalg.det(motion[:, :2])))
-        for track in self._tracks.values():
-            track.box = _transform_box(motion, track.box)
-        for tid, history in self._histories.items():
-            self._histories[tid] = deque(
-                ((*_transform_point(motion, x, y), area * zoom, frame) for x, y, area, frame in history),
-                maxlen=history.maxlen,
-            )
-
-    def _aligned_previous(self, motion: np.ndarray):
-        if self._prev_gray is None or is_identity(motion):
-            return self._prev_gray
-        h, w = self._prev_gray.shape[:2]
-        return cv2.warpAffine(self._prev_gray, motion, (w, h), borderMode=cv2.BORDER_REPLICATE)
+        return FrameAnalysis(tracked, wind)
 
     def _assign_tracks(self, detections: Sequence[Detection]) -> List[TrackedDetection]:
         tracked: List[TrackedDetection] = []

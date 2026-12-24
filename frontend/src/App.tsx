@@ -27,7 +27,6 @@ import type {
   ConnectionStatus,
   DetectionBox,
   FeedMode,
-  FlightInfo,
   NoticeKey,
   RiskLevel,
   TelemetryLogEvent,
@@ -77,13 +76,6 @@ export function App() {
     nalaConfig.useMock ? INITIAL_DETECTIONS : []
   );
   const [logs, setLogs] = useState<TelemetryLogEvent[]>(nalaConfig.useMock ? INITIAL_LOGS : []);
-  const [flightInfo, setFlightInfo] = useState<FlightInfo>({
-    headingDeg: null,
-    altitudeMeters: null,
-    lat: null,
-    lon: null,
-  });
-  const [isMirrored, setIsMirrored] = useState(false);
   const [notice, setNotice] = useState<NoticeKey | null>(null);
   const [connection, setConnection] = useState<ConnectionStatus>('live');
 
@@ -135,10 +127,6 @@ export function App() {
 
   const webcamEnabled = isDashboardPage && feedMode === 'live' && isPatrolling;
 
-  const orientation = useMemo(
-    () => ({ headingDeg: flightInfo.headingDeg, mirrored: feedMode === 'live' && isMirrored }),
-    [flightInfo.headingDeg, feedMode, isMirrored]
-  );
   const statusMessage = notice
     ? t.notices[notice]
     : connection !== 'live'
@@ -457,7 +445,6 @@ export function App() {
             windowFrames: spreadWindowFrames,
             alpha: windAlpha,
           },
-          flightInfo.headingDeg,
           (pct) => setExportProgress(pct)
         );
         const filename = formatNalaFilename('mp4');
@@ -485,7 +472,6 @@ export function App() {
     iouThreshold,
     spreadWindowFrames,
     windAlpha,
-    flightInfo.headingDeg,
   ]);
 
   const handleDownloadLog = useCallback(async () => {
@@ -511,7 +497,7 @@ export function App() {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col gap-2.5 p-2 sm:p-2.5 max-w-[1600px] mx-auto">
-      {/* Background music (original loop, muted by default) */}
+      {/* Background music (muted by default) */}
       <audio ref={bgmAudioRef} src="/assets/bgm.mp3" loop preload="auto" />
 
       {/* 1. Solid Red Pop-Art Top Bar */}
@@ -551,8 +537,6 @@ export function App() {
           windAlpha={windAlpha}
           onWindAlphaChange={setWindAlpha}
           onResetSettings={handleResetSettings}
-          flightInfo={flightInfo}
-          onFlightInfoChange={setFlightInfo}
           className="order-2 lg:order-1"
         />
 
@@ -571,9 +555,6 @@ export function App() {
           riskLevel={riskLevel}
           fps={fps}
           resolution={resolution}
-          flightInfo={flightInfo}
-          orientation={orientation}
-          onMirrorChange={setIsMirrored}
           onMediaError={handleMediaError}
           statusMessage={statusMessage}
           onDismissStatus={notice ? handleDismissNotice : undefined}
@@ -593,7 +574,6 @@ export function App() {
           }
           totalEvents={feedMode === 'offline' && !uploadedMedia ? 0 : totalEvents}
           wind={wind}
-          orientation={orientation}
           isStreaming={feedMode === 'live' ? isPatrolling : uploadedMedia !== null}
           logs={feedMode === 'offline' && !uploadedMedia ? [] : logs}
           onExportCsv={handleDownloadLog}

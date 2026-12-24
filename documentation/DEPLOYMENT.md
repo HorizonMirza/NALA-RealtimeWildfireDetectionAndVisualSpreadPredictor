@@ -3,11 +3,12 @@
 ## 1. Frontend (Mock Simulation Mode — No Backend Needed)
 ```bash
 cd frontend
-cp .env.example .env
+echo "VITE_USE_MOCK=true" > .env
 npm install
 npm run dev
 # Open http://localhost:5173
 ```
+Do not copy `frontend/.env.example` for mock mode: it sets `VITE_USE_MOCK=false` (live backend, see section 3).
 
 ### Production Static Build
 ```bash
@@ -16,14 +17,7 @@ npm run build
 # Output bundle in frontend/dist/
 ```
 
-## 2. Database (PostgreSQL 15+)
-```bash
-createdb nala_db
-psql -d nala_db -f database/schema.sql
-psql -d nala_db -f database/seed.sql
-```
-
-## 3. Backend (FastAPI + WebSocket)
+## 2. Backend (FastAPI + WebSocket)
 ```bash
 cd backend
 python3 -m venv .venv
@@ -33,11 +27,11 @@ cp .env.example .env
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-## 4. Switching Frontend from Mock to Live Backend
-Update `frontend/.env`:
+## 3. Switching Frontend from Mock to Live Backend
+Set `frontend/.env` to the following (the same values as `frontend/.env.example`):
 ```env
 VITE_USE_MOCK=false
 VITE_API_BASE_URL=http://localhost:8000
-VITE_WS_URL=ws://localhost:8000/ws/telemetry
+VITE_WS_URL=ws://localhost:8000/ws/frame
 ```
 Restart Vite (`npm run dev`).

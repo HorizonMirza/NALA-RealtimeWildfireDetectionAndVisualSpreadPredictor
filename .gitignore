@@ -10,6 +10,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
 backend/.env
 
 # Large ML Weights & Datasets
@@ -19,6 +21,12 @@ backend/models/*.onnx
 backend/models/*.engine
 backend/models/*.weights
 backend/outputs/
+backend/raw_data/
+backend/wildfire_dataset/
+backend/weights/
+backend/benchmark_runs/
+backend/runs/
+backend/*.pt
 
 # OS / Editor
 .DS_Store

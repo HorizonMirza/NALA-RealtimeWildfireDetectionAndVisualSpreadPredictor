@@ -7,7 +7,7 @@ backend/models/yolo26s_best.pt
 ```
 
 ### Download Pre-Trained Weights
-You can download `yolo26s_best.pt` (~19.35 MB) directly from Hugging Face:
+The server downloads this file by itself the first time it needs the model. You can also download `yolo26s_best.pt` (~19.35 MB) directly from Hugging Face:
 
 ```bash
 curl -L -o backend/models/yolo26s_best.pt \

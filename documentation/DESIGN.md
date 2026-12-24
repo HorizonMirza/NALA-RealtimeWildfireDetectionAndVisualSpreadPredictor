@@ -11,16 +11,16 @@
 | `--bg-paper` | `#FAF5E8` | Main canvas & panel background (warm comic paper) |
 | `--bg-card` | `#FFFFFF` | Secondary inner cards & telemetry boxes |
 | `--ink-black` | `#111111` | Borders, hard shadows, primary typography |
-| `--pop-red` | `#D93829` | Top banner, `START PATROL!` button, Fire bounding box, Extreme Risk alert |
-| `--pop-yellow` | `#FACC15` | `NALA` logo text, `CONTROL PANEL!` header, `ACTIVE HOTSPOTS` card, Smoke box |
-| `--pop-blue` | `#2563EB` | `TOTAL EVENTS` card, `DOWNLOAD TRACKED VIDEO` button |
-| `--pop-blue-dark` | `#1E3A8A` | `DOWNLOAD LOG` button |
+| `--pop-red` | `#D93829` | Top banner, active mode tab, `START CAMERA` button, Fire bounding box |
+| `--pop-yellow` | `#FACC15` | `NALA` logo text, `EXPANDING HOTSPOTS` card, `EVENT LOG TABLE` header, Smoke box, spread cone |
+| `--pop-blue` | `#2563EB` | `ACTIVE DETECTIONS` / `TOTAL LOGGED EVENTS` card, `SAVE RESULT` button |
+| `--pop-blue-dark` | `#1E3A8A` | `EXPORT RESULT` button |
 | `--halftone-dot` | `rgba(17,17,17,0.14)` | CSS radial-gradient dot pattern overlay |
 
 ## 3. Typography
 - **Display / Comic Headers:** `'Bangers'`, cursive/sans-serif (Uppercase, letter-spacing `1px–2px`, `text-shadow: 2px 2px 0px #111111` on colored titles, 3D extrusion on `"NALA"`).
 - **UI Labels & Buttons:** `'Comic Neue'`, Weight `700` (Bold), Uppercase.
-- **Telemetry, Coordinates & Logs:** `'JetBrains Mono'`, Weight `600–700`, tabular numerals.
+- **Telemetry & Logs:** `'JetBrains Mono'`, Weight `600–700`, tabular numerals.
 
 ## 4. Signature CSS Primitives (`frontend/src/index.css`)
 - **Comic Panel Box (`.comic-panel`):**

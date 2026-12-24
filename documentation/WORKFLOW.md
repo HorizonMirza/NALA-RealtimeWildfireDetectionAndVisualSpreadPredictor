@@ -1,9 +1,9 @@
 # WORKFLOW.md — NALA Development & ML Integration Workflow
 
 ## 1. Current Development Phase
-- **Phase 1 (Active):** Pop-Art Frontend Dashboard with Mock Simulation Mode + FastAPI backend.
-- **Phase 2 (Active):** Real inference with trained YOLO26s wildfire/smoke weights in `backend/models/`. Nothing is persisted to a database.
-- **Phase 3 (Visual Spread Predictor):** Combine wind vector telemetry + terrain/hotspot history to render predicted fire spread contours on `DroneViewport`.
+- **Phase 1 (Done):** Pop-Art Frontend Dashboard with Mock Simulation Mode + FastAPI backend.
+- **Phase 2 (Done):** Real inference with trained YOLO26s wildfire/smoke weights in `backend/models/`. Nothing is persisted to a database.
+- **Phase 3 (Next — Visual Spread Predictor):** Combine wind vector telemetry + terrain/hotspot history to render predicted fire spread contours on `DroneViewport`.
 
 ## 2. How to Plug In Your Trained Model
 1. Drop your trained weight file (e.g., `best.pt`) into `backend/models/`.

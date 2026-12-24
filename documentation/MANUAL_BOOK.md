@@ -127,7 +127,7 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 
 1. **`SAVE RESULT`** (`SIMPAN HASIL`):
    - **Jika media berupa Foto:** Langsung mengunduh gambar resolusi tinggi (`.png`) lengkap dengan kotak deteksi dan panah prediksi sebaran.
-   - **Jika media berupa Video:** Server memproses **100% seluruh durasi video** yang diunggah dengan **YOLO26s + Farneback Optical Flow + kerucut prediksi sebaran + banner arah angin**, lalu mengunduh file `.mp4` utuh.
+   - **Jika media berupa Video:** Server memproses **100% seluruh durasi video** yang diunggah dengan **YOLO26s + Farneback Optical Flow + kerucut dan label prediksi sebaran**, lalu mengunduh file `.mp4` utuh.
 2. **`EXPORT RESULT`** (`EKSPOR HASIL`) / Tombol **`XLS`** di Tabel Log:
    - Mengunduh catatan deteksi yang tampil di tabel ke file `.xls` berisi kolom `NO`, `TIME`, `SEC`, `FRAME`, `TRACK ID`, `CLASS`, `CONF`, dan `MESSAGE` yang dapat langsung dibuka di **Microsoft Excel** atau **Google Sheets**.
 

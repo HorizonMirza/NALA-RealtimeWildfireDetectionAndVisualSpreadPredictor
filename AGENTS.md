@@ -4,7 +4,7 @@ Read this file before making changes to the **NALA** repository.
 
 ## 1. Repository Layout
 - `frontend/`: React 19 + Vite + TypeScript + Tailwind CSS dashboard.
-- `backend/`: FastAPI + WebSocket inference server (`backend/app/main.py`, weights in `backend/models/`).
+- `backend/`: FastAPI + WebSocket inference server (`backend/app/main.py`, weights in `backend/models/`, tests in `backend/tests/`, training scripts in `backend/training/`).
 - `documentation/`: Authoritative project specs (`PRD.md`, `DESIGN.md`, `ARCHITECTURE.md`, `WORKFLOW.md`, `SKILL.md`, `DEPLOYMENT.md`, `EVALUATION.md`).
 
 ## 2. Design & Engineering Rules
@@ -16,7 +16,7 @@ Read this file before making changes to the **NALA** repository.
 3. **API Adapter Boundary:**
    - Route all REST and WebSocket communication through `frontend/src/services/nalaApi.ts` and keep Mock Simulation Mode working when `VITE_USE_MOCK=true`.
 4. **Type Consistency:**
-   - Keep `frontend/src/types/nala.ts` and `backend/app/main.py` aligned whenever adding new telemetry fields.
+   - Keep `frontend/src/types/nala.ts`, `backend/app/main.py`, and `backend/app/detection.py` aligned whenever adding new telemetry fields.
 
 ## 3. Verification Commands
 - Frontend typecheck & production build:

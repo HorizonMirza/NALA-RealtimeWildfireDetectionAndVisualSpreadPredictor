@@ -16,6 +16,7 @@ import {
   exportBackendAnnotatedVideo,
   formatNalaFilename,
   nalaConfig,
+  noticeForError,
   openLiveFrameInferenceSocket,
   subscribeTelemetryStream,
   triggerBrowserDownload,
@@ -23,9 +24,11 @@ import {
   type LiveFrameSocketHandle,
 } from './services/nalaApi';
 import type {
+  ConnectionStatus,
   DetectionBox,
-  DroneCoordinates,
   FeedMode,
+  FlightInfo,
+  NoticeKey,
   RiskLevel,
   TelemetryLogEvent,
   UploadedMedia,
@@ -74,11 +77,15 @@ export function App() {
     nalaConfig.useMock ? INITIAL_DETECTIONS : []
   );
   const [logs, setLogs] = useState<TelemetryLogEvent[]>(nalaConfig.useMock ? INITIAL_LOGS : []);
-  const [coordinates, setCoordinates] = useState<DroneCoordinates>({
-    altitudeMeters: 120,
-    lat: -6.214,
-    lon: 106.8451,
+  const [flightInfo, setFlightInfo] = useState<FlightInfo>({
+    headingDeg: null,
+    altitudeMeters: null,
+    lat: null,
+    lon: null,
   });
+  const [isMirrored, setIsMirrored] = useState(false);
+  const [notice, setNotice] = useState<NoticeKey | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatus>('live');
 
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -127,6 +134,16 @@ export function App() {
   }, []);
 
   const webcamEnabled = isDashboardPage && feedMode === 'live' && isPatrolling;
+
+  const orientation = useMemo(
+    () => ({ headingDeg: flightInfo.headingDeg, mirrored: feedMode === 'live' && isMirrored }),
+    [flightInfo.headingDeg, feedMode, isMirrored]
+  );
+  const statusMessage = notice
+    ? t.notices[notice]
+    : connection !== 'live'
+      ? t.connection[connection]
+      : null;
 
   const filteredDetections = useMemo(
     () => detections.filter((d) => d.confidence >= confidenceThreshold),
@@ -189,11 +206,12 @@ export function App() {
       if (snapshot.newLogEvent) {
         setLogs((prev) => [snapshot.newLogEvent!, ...prev].slice(0, 100));
       }
-    });
+    }, setConnection);
     liveSocketRef.current = socket;
 
     return () => {
       socket.disconnect();
+      setConnection('live');
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
   }, [shouldStreamLiveFrames, isPatrolling, uploadedMedia?.url]);
@@ -251,6 +269,7 @@ export function App() {
         }
       } catch (err) {
         console.error(err);
+        setNotice(noticeForError(err, 'uploadFailed'));
       }
     }, 350);
 
@@ -291,7 +310,7 @@ export function App() {
     setWindAlpha(0.7);
   }, []);
 
-  // Music toggle: starts/pauses TikTok BGM directly without click SFX or toast
+  // Music toggle: starts/pauses the background loop directly, without the click SFX
   const handleToggleMusic = useCallback(() => {
     const audio = bgmAudioRef.current;
     const next = !musicEnabled;
@@ -351,16 +370,18 @@ export function App() {
       setUploadedMedia({ file, url: objectUrl, type: mediaType, name: file.name });
       setFeedMode('offline');
       setDetections([]);
+      setNotice(null);
 
-      // For uploaded video in real backend mode, stream frames live via /ws/frame
-      // so bounding boxes, spread vectors, wind speed, and logs sync in real time with video playback!
-      if (mediaType === 'video' && !nalaConfig.useMock) {
+      if (!nalaConfig.useMock) {
         setLogs([]);
         setExpandingHotspots(0);
         setTotalEvents(0);
         setWind(UNKNOWN_WIND);
-        return;
       }
+
+      // For uploaded video in real backend mode, stream frames live via /ws/frame
+      // so bounding boxes, spread vectors, wind speed, and logs sync in real time with video playback!
+      if (mediaType === 'video' && !nalaConfig.useMock) return;
 
       try {
         const result = await uploadMediaForDetection(file, {
@@ -400,12 +421,14 @@ export function App() {
         }
       } catch (err) {
         console.error(err);
+        setNotice(noticeForError(err, 'uploadFailed'));
       }
     },
     [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha]
   );
 
   const handleTogglePatrol = useCallback(() => {
+    setNotice(null);
     setIsPatrolling((prev) => {
       const next = !prev;
       if (next) {
@@ -420,6 +443,7 @@ export function App() {
       return;
     }
 
+    setNotice(null);
     setIsExportingVideo(true);
     setExportProgress(5);
     try {
@@ -433,6 +457,7 @@ export function App() {
             windowFrames: spreadWindowFrames,
             alpha: windAlpha,
           },
+          flightInfo.headingDeg,
           (pct) => setExportProgress(pct)
         );
         const filename = formatNalaFilename('mp4');
@@ -446,6 +471,7 @@ export function App() {
       }
     } catch (err) {
       console.error(err);
+      setNotice(noticeForError(err, 'saveFailed'));
     } finally {
       window.setTimeout(() => {
         setIsExportingVideo(false);
@@ -459,6 +485,7 @@ export function App() {
     iouThreshold,
     spreadWindowFrames,
     windAlpha,
+    flightInfo.headingDeg,
   ]);
 
   const handleDownloadLog = useCallback(async () => {
@@ -466,13 +493,17 @@ export function App() {
       await downloadTelemetryLogCsv(logs);
     } catch (err) {
       console.error(err);
+      setNotice('logExportFailed');
     }
   }, [logs]);
 
-  const handleWebcamError = useCallback((reason: string) => {
-    console.warn('[NALA Webcam]', reason);
+  const handleWebcamError = useCallback((reason: NoticeKey) => {
+    setNotice(reason);
     setIsPatrolling(false);
   }, []);
+
+  const handleMediaError = useCallback(() => setNotice('fileUnreadable'), []);
+  const handleDismissNotice = useCallback(() => setNotice(null), []);
 
   if (isNotFoundPage) {
     return <NotFoundPage t={t} onGoHome={() => navigateTo('/welcome')} />;
@@ -480,7 +511,7 @@ export function App() {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col gap-2.5 p-2 sm:p-2.5 max-w-[1600px] mx-auto">
-      {/* Background Music (TikTok Audio, Default Muted, Plays Directly on Unmute Click) */}
+      {/* Background music (original loop, muted by default) */}
       <audio ref={bgmAudioRef} src="/assets/bgm.mp3" loop preload="auto" />
 
       {/* 1. Solid Red Pop-Art Top Bar */}
@@ -520,6 +551,8 @@ export function App() {
           windAlpha={windAlpha}
           onWindAlphaChange={setWindAlpha}
           onResetSettings={handleResetSettings}
+          flightInfo={flightInfo}
+          onFlightInfoChange={setFlightInfo}
           className="order-2 lg:order-1"
         />
 
@@ -538,8 +571,12 @@ export function App() {
           riskLevel={riskLevel}
           fps={fps}
           resolution={resolution}
-          coordinates={coordinates}
-          onCoordinatesChange={setCoordinates}
+          flightInfo={flightInfo}
+          orientation={orientation}
+          onMirrorChange={setIsMirrored}
+          onMediaError={handleMediaError}
+          statusMessage={statusMessage}
+          onDismissStatus={notice ? handleDismissNotice : undefined}
           spreadWindowFrames={spreadWindowFrames}
           onWebcamFrame={handleWebcamFrame}
           t={t}
@@ -556,6 +593,7 @@ export function App() {
           }
           totalEvents={feedMode === 'offline' && !uploadedMedia ? 0 : totalEvents}
           wind={wind}
+          orientation={orientation}
           isStreaming={feedMode === 'live' ? isPatrolling : uploadedMedia !== null}
           logs={feedMode === 'offline' && !uploadedMedia ? [] : logs}
           onExportCsv={handleDownloadLog}

@@ -1,5 +1,7 @@
 import type {
+  ConnectionStatus,
   DetectionBox,
+  NoticeKey,
   TelemetryLogEvent,
   TelemetrySnapshot,
   WindVector,
@@ -15,25 +17,28 @@ export const nalaConfig = {
   wsUrl: WS_URL,
 };
 
-function formatTime(date: Date): string {
-  return date.toTimeString().slice(0, 8);
+/** A request the backend answered with an error status. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(`${message} (${status})`);
+    this.name = 'ApiError';
+  }
 }
 
-const COMPASS_DIRS: Array<{ label: WindVector['directionLabel']; deg: number }> = [
-  { label: 'N', deg: 0 },
-  { label: 'NE', deg: 45 },
-  { label: 'E', deg: 90 },
-  { label: 'SE', deg: 135 },
-  { label: 'S', deg: 180 },
-  { label: 'SW', deg: 225 },
-  { label: 'W', deg: 270 },
-  { label: 'NW', deg: 315 },
-];
+/** Picks the message that tells the operator what to do about a failed request. */
+export function noticeForError(err: unknown, fallback: NoticeKey): NoticeKey {
+  if (!(err instanceof ApiError)) return fallback;
+  if (err.status === 413) return 'fileTooLarge';
+  if (err.status === 429 || err.status === 503) return 'serverBusy';
+  if (err.status === 400 || err.status === 422) return 'fileUnreadable';
+  return fallback;
+}
 
-function degreesToCardinal(deg: number): WindVector['directionLabel'] {
-  const normalized = ((deg % 360) + 360) % 360;
-  const idx = Math.round(normalized / 45) % 8;
-  return COMPASS_DIRS[idx].label;
+function formatTime(date: Date): string {
+  return date.toTimeString().slice(0, 8);
 }
 
 export const INITIAL_DETECTIONS: DetectionBox[] = [
@@ -51,7 +56,7 @@ export const INITIAL_DETECTIONS: DetectionBox[] = [
     confidence: 0.92,
     bbox: { x: 0.56, y: 0.55, width: 0.25, height: 0.31 },
     tag: 'HOTSPOT!',
-    spread: { directionLabel: 'NE', degrees: 45, speedKmh: 18 },
+    spread: { degrees: 45, speedKmh: 18 },
   },
 ];
 
@@ -76,7 +81,7 @@ export const INITIAL_LOGS: TelemetryLogEvent[] = [
     trackId: 2,
     className: 'Smoke',
     severity: 'smoke',
-    message: 'SMOKE #02 [81%] PLUME DRIFT NE',
+    message: 'SMOKE #02 [81%] PLUME DRIFT',
     confidence: 0.81,
     sector: 'B4',
   },
@@ -119,14 +124,12 @@ export const INITIAL_LOGS: TelemetryLogEvent[] = [
 ];
 
 export const INITIAL_WIND: WindVector = {
-  directionLabel: 'NE',
   degrees: 45,
   speedKmh: 18,
   spreadRisk: 'HIGH',
 };
 
 export const UNKNOWN_WIND: WindVector = {
-  directionLabel: 'N',
   degrees: 0,
   speedKmh: 0,
   spreadRisk: 'LOW',
@@ -135,7 +138,7 @@ export const UNKNOWN_WIND: WindVector = {
 
 const MOCK_LOG_TEMPLATES: Array<{
   severity: TelemetryLogEvent['severity'];
-  build: (conf: number, windDir: string, speed: number) => string;
+  build: (conf: number, speed: number) => string;
 }> = [
   {
     severity: 'fire',
@@ -143,8 +146,8 @@ const MOCK_LOG_TEMPLATES: Array<{
   },
   {
     severity: 'smoke',
-    build: (conf, windDir, speed) =>
-      `SMOKE #02 [${Math.round(conf * 100)}%] PLUME DRIFT ${windDir} @ ${speed}KM/H`,
+    build: (conf, speed) =>
+      `SMOKE #02 [${Math.round(conf * 100)}%] PLUME DRIFT ${speed}KM/H`,
   },
   {
     severity: 'fire',
@@ -215,7 +218,6 @@ export function subscribeTelemetryStream(
     // Gentle organic wind drift
     windDeg = (windDeg + (Math.random() * 14 - 7) + 360) % 360;
     windSpeed = Math.max(10, Math.min(34, Math.round(windSpeed + (Math.random() * 4 - 2))));
-    const windDir = degreesToCardinal(windDeg);
     const spreadRisk: WindVector['spreadRisk'] =
       windSpeed >= 24 ? 'EXTREME' : windSpeed >= 16 ? 'HIGH' : 'MODERATE';
 
@@ -253,7 +255,7 @@ export function subscribeTelemetryStream(
           height: 0.31 + (Math.random() * 0.015 - 0.0075),
         },
         tag: 'HOTSPOT!',
-        spread: { directionLabel: windDir, degrees: Math.round(windDeg), speedKmh: windSpeed },
+        spread: { degrees: Math.round(windDeg), speedKmh: windSpeed },
       },
     ];
 
@@ -268,7 +270,7 @@ export function subscribeTelemetryStream(
       trackId: isFire ? 1 : 2,
       className: template.severity === 'info' ? 'System' : isFire ? 'Fire' : 'Smoke',
       severity: template.severity,
-      message: template.build(eventConf, windDir, windSpeed),
+      message: template.build(eventConf, windSpeed),
       confidence: template.severity === 'info' ? undefined : Number(eventConf.toFixed(2)),
       sector: 'B4',
     };
@@ -280,7 +282,6 @@ export function subscribeTelemetryStream(
       fps: 29 + Math.floor(Math.random() * 3),
       resolution: '1080P',
       wind: {
-        directionLabel: windDir,
         degrees: Math.round(windDeg),
         speedKmh: windSpeed,
         spreadRisk,
@@ -312,13 +313,15 @@ export interface LiveFrameSocketHandle {
 
 const FRAME_REPLY_TIMEOUT_MS = 45_000;
 const MAX_RECONNECT_DELAY_MS = 15_000;
+const SLOW_AFTER_MS = 3_000;
 
 /**
  * Opens a bidirectional WebSocket to FastAPI `/ws/frame` for real-time webcam YOLO26s inference.
- * Reconnects with backoff until `disconnect()` is called.
+ * Reconnects with backoff until `disconnect()` is called, and reports how the connection is doing.
  */
 export function openLiveFrameInferenceSocket(
-  onUpdate: (snapshot: TelemetrySnapshot) => void
+  onUpdate: (snapshot: TelemetrySnapshot) => void,
+  onStatus: (status: ConnectionStatus) => void = () => {}
 ): LiveFrameSocketHandle {
   const frameWsUrl = WS_URL.replace(/\/ws\/telemetry\/?$/, '/ws/frame');
   let ws: WebSocket;
@@ -327,26 +330,49 @@ export function openLiveFrameInferenceSocket(
   let failedAttempts = 0;
   let replyTimer: number | undefined;
   let reconnectTimer: number | undefined;
+  let slowTimer: number | undefined;
+  let refused = false;
+
+  const watchForSlowness = () => {
+    window.clearTimeout(slowTimer);
+    slowTimer = window.setTimeout(() => onStatus('connecting'), SLOW_AFTER_MS);
+  };
 
   const clearAwaiting = () => {
     awaitingResponse = false;
     window.clearTimeout(replyTimer);
+    window.clearTimeout(slowTimer);
   };
 
   const connect = () => {
     const socket = new WebSocket(frameWsUrl);
     ws = socket;
+    refused = false;
+    if (failedAttempts === 0) watchForSlowness();
+
+    socket.onopen = () => {
+      if (stopped || socket !== ws) return;
+      window.clearTimeout(slowTimer);
+      onStatus('live');
+    };
 
     socket.onmessage = (event) => {
       if (stopped || socket !== ws) return;
       clearAwaiting();
-      failedAttempts = 0;
       try {
-        const parsed = JSON.parse(event.data) as TelemetrySnapshot | { error: string };
+        const parsed = JSON.parse(event.data) as TelemetrySnapshot | { error: string; code?: string };
         if ('error' in parsed) {
           console.warn('[NALA] Frame skipped by backend:', parsed.error);
+          if (parsed.code === 'busy') {
+            refused = true;
+            onStatus('busy');
+          } else {
+            onStatus('failing');
+          }
           return;
         }
+        failedAttempts = 0;
+        onStatus('live');
         onUpdate(parsed);
       } catch (err) {
         console.error('[NALA] Invalid frame inference JSON:', err);
@@ -361,6 +387,7 @@ export function openLiveFrameInferenceSocket(
   const scheduleReconnect = () => {
     clearAwaiting();
     if (stopped) return;
+    if (!refused) onStatus('reconnecting');
     const delay = Math.min(MAX_RECONNECT_DELAY_MS, 1000 * 2 ** failedAttempts);
     failedAttempts += 1;
     window.clearTimeout(reconnectTimer);
@@ -373,6 +400,7 @@ export function openLiveFrameInferenceSocket(
     sendFrame: (frameBase64: string, params: InferenceParams) => {
       if (stopped || ws.readyState !== WebSocket.OPEN || awaitingResponse) return false;
       awaitingResponse = true;
+      watchForSlowness();
       const socket = ws;
       replyTimer = window.setTimeout(() => socket.close(), FRAME_REPLY_TIMEOUT_MS);
       ws.send(
@@ -437,7 +465,7 @@ export async function uploadMediaForDetection(
   });
 
   if (!response.ok) {
-    throw new Error(`Upload inference failed (${response.status})`);
+    throw new ApiError('Upload inference failed', response.status);
   }
 
   return response.json();
@@ -574,6 +602,7 @@ export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promis
 export async function exportBackendAnnotatedVideo(
   file: File,
   params: InferenceParams,
+  headingDeg: number | null,
   onProgress?: (pct: number) => void
 ): Promise<Blob> {
   const formData = new FormData();
@@ -582,6 +611,7 @@ export async function exportBackendAnnotatedVideo(
   formData.append('iou', String(params.iou));
   formData.append('window_frames', String(params.windowFrames));
   formData.append('alpha', String(params.alpha));
+  if (headingDeg !== null) formData.append('heading', String(headingDeg));
 
   onProgress?.(3);
   const startRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/start`, {
@@ -591,7 +621,7 @@ export async function exportBackendAnnotatedVideo(
 
   if (!startRes.ok) {
     if (startRes.status !== 404) {
-      throw new Error(`Export could not start (${startRes.status})`);
+      throw new ApiError('Export could not start', startRes.status);
     }
     // Fallback to direct synchronous endpoint if older backend is running
     const fallbackRes = await fetch(`${API_BASE_URL}/api/export/annotated-video`, {
@@ -599,7 +629,7 @@ export async function exportBackendAnnotatedVideo(
       body: formData,
     });
     if (!fallbackRes.ok) {
-      throw new Error(`Full video export failed (${fallbackRes.status})`);
+      throw new ApiError('Full video export failed', fallbackRes.status);
     }
     onProgress?.(100);
     return fallbackRes.blob();
@@ -611,7 +641,7 @@ export async function exportBackendAnnotatedVideo(
     await new Promise((r) => window.setTimeout(r, 450));
     const statusRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/status/${jobId}`);
     if (!statusRes.ok) {
-      throw new Error(`Export status check failed (${statusRes.status})`);
+      throw new ApiError('Export status check failed', statusRes.status);
     }
     const data = (await statusRes.json()) as {
       status: 'processing' | 'done' | 'error';
@@ -627,7 +657,7 @@ export async function exportBackendAnnotatedVideo(
       onProgress?.(100);
       const dlRes = await fetch(`${API_BASE_URL}/api/export/annotated-video/download/${jobId}`);
       if (!dlRes.ok) {
-        throw new Error(`Export download failed (${dlRes.status})`);
+        throw new ApiError('Export download failed', dlRes.status);
       }
       return dlRes.blob();
     }

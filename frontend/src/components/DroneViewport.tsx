@@ -1,14 +1,17 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type {
   DetectionBox,
-  DroneCoordinates,
+  FlightInfo,
   FeedMode,
+  NoticeKey,
   RiskLevel,
   UploadedMedia,
   SpreadVector,
 } from '../types/nala';
 import { formatNalaFilename, triggerBrowserDownload } from '../services/nalaApi';
 import type { TranslationStrings } from '../i18n/translations';
+import { directionText, type Orientation } from '../utils/direction';
+import { StatusBanner } from './StatusBanner';
 
 export interface DroneViewportHandle {
   exportAnnotatedMedia: () => Promise<'webm' | 'png'>;
@@ -18,16 +21,20 @@ interface DroneViewportProps {
   feedMode: FeedMode;
   uploadedMedia: UploadedMedia | null;
   webcamEnabled: boolean;
-  onWebcamError: (reason: string) => void;
+  onWebcamError: (reason: NoticeKey) => void;
   detections: DetectionBox[];
   riskLevel: RiskLevel;
   fps: number;
   resolution: string;
-  coordinates: DroneCoordinates;
-  onCoordinatesChange: (next: DroneCoordinates) => void;
+  flightInfo: FlightInfo;
+  orientation: Orientation;
+  onMirrorChange: (mirrored: boolean) => void;
+  onMediaError: () => void;
+  statusMessage: string | null;
+  onDismissStatus?: () => void;
   spreadWindowFrames: number;
   onWebcamFrame?: (frameBase64: string) => void;
-  t?: TranslationStrings;
+  t: TranslationStrings;
   className?: string;
 }
 
@@ -70,7 +77,8 @@ function drawSpreadVector(
   width: number,
   height: number,
   spread: SpreadVector,
-  t?: TranslationStrings
+  orientation: Orientation,
+  t: TranslationStrings
 ) {
   const tipX = startX + Math.cos(rad) * len;
   const tipY = startY + Math.sin(rad) * len;
@@ -114,16 +122,16 @@ function drawSpreadVector(
   ctx.stroke();
 
   // Non-overlapping Spread Tag past the arrow tip
-  const spreadLabel = t?.spreadLabel ?? 'SPREAD';
-  const dirLabel =
-    (t?.dirMap?.[spread.directionLabel as keyof typeof t.dirMap] as string | undefined) ??
-    spread.directionLabel;
+  const spreadLabel = t.spreadLabel;
+  const dirLabel = directionText(spread.degrees, orientation, t);
   const spreadTag = `${spreadLabel} → ${dirLabel} (${spread.speedKmh} KM/H)`;
   ctx.font = '700 10px "JetBrains Mono", monospace';
   const tagW = ctx.measureText(spreadTag).width + 14;
   const tagH = 19;
-  const offsetX = Math.cos(rad) * 14;
-  const offsetY = Math.sin(rad) * 14;
+  // Far enough along the arrow that the tag clears the arrowhead at every angle
+  const clearance = 8 + (Math.abs(Math.cos(rad)) * tagW + Math.abs(Math.sin(rad)) * tagH) / 2;
+  const offsetX = Math.cos(rad) * clearance;
+  const offsetY = Math.sin(rad) * clearance;
   const clampedX = Math.max(8, Math.min(width - tagW - 8, tipX + offsetX - tagW / 2));
   const clampedY = Math.max(8, Math.min(height - tagH - 8, tipY + offsetY - tagH / 2));
 
@@ -159,13 +167,23 @@ function computeCoverRect(
   return { offsetX: 0, offsetY: (containerH - drawH) / 2, drawW, drawH };
 }
 
+/** Only what the operator entered; exports never carry made-up positions. */
+function flightCaption({ headingDeg, altitudeMeters, lat, lon }: FlightInfo): string {
+  const parts: string[] = [];
+  if (headingDeg !== null) parts.push(`HDG ${Math.round(headingDeg) % 360}°`);
+  if (altitudeMeters !== null) parts.push(`ALT ${altitudeMeters}m`);
+  if (lat !== null && lon !== null) parts.push(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+  return parts.length > 0 ? `NALA // ${parts.join(' | ')}` : 'NALA';
+}
+
 function drawComicDetections(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   detections: DetectionBox[],
   spreadWindowFrames: number,
-  t?: TranslationStrings,
+  orientation: Orientation,
+  t: TranslationStrings,
   coverRect?: CoverRect
 ) {
   const rect = coverRect ?? { offsetX: 0, offsetY: 0, drawW: width, drawH: height };
@@ -181,7 +199,7 @@ function drawComicDetections(
     const boxColor = isFire ? '#D93829' : '#FACC15';
     const textColor = isFire ? '#FFFFFF' : '#111111';
     const pct = Math.round(det.confidence * 100);
-    const classLabel = isFire ? (t?.classFire ?? 'FIRE') : (t?.classSmoke ?? 'SMOKE');
+    const classLabel = isFire ? (t.classFire) : (t.classSmoke);
     const fullLabel = `ID:${det.id} ${classLabel} [${pct}%]`;
     const labelY = Math.max(4, y - 24);
 
@@ -201,7 +219,7 @@ function drawComicDetections(
       const rad = ((det.spread.degrees - 90) * Math.PI) / 180;
       const baseReach = minDim * (0.14 + (det.spread.speedKmh / 45) * 0.12);
       const arrowLen = Math.min(minDim * 0.28, baseReach * windowFactor);
-      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, t);
+      drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, orientation, t);
     }
   }
 }
@@ -214,7 +232,12 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
       webcamEnabled,
       onWebcamError,
       detections,
-      coordinates,
+      flightInfo,
+      orientation,
+      onMirrorChange,
+      onMediaError,
+      statusMessage,
+      onDismissStatus,
       spreadWindowFrames,
       onWebcamFrame,
       t,
@@ -239,7 +262,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
 
       if (feedMode === 'live' && webcamEnabled) {
         if (!navigator.mediaDevices?.getUserMedia) {
-          onWebcamError(t?.toastWebcamUnavailable ?? 'Webcam API not available.');
+          onWebcamError('cameraUnavailable');
           setWebcamStream(null);
           return;
         }
@@ -266,7 +289,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           .catch(() => {
             if (!cancelled) {
               setWebcamStream(null);
-              onWebcamError(t?.toastCameraDenied ?? 'Camera permission unavailable.');
+              onWebcamError('cameraDenied');
             }
           });
       } else {
@@ -279,7 +302,9 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           activeStream.getTracks().forEach((t) => t.stop());
         }
       };
-    }, [feedMode, webcamEnabled, facingMode, onWebcamError, t]);
+    }, [feedMode, webcamEnabled, facingMode, onWebcamError]);
+
+    useEffect(() => onMirrorChange(isMirrored), [isMirrored, onMirrorChange]);
 
     useEffect(() => {
       const videoEl = webcamVideoRef.current;
@@ -388,6 +413,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
           rect.height,
           detections,
           spreadWindowFrames,
+          orientation,
           t,
           coverRect
         );
@@ -400,6 +426,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
     }, [
       detections,
       spreadWindowFrames,
+      orientation,
       t,
       feedMode,
       webcamActive,
@@ -446,21 +473,19 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
             ctx.drawImage(imgRef.current, 0, 0, width, height);
           }
 
-          drawComicDetections(ctx, width, height, detections, spreadWindowFrames, t);
+          drawComicDetections(ctx, width, height, detections, spreadWindowFrames, orientation, t);
 
-          ctx.fillStyle = '#FAF5E8';
-          ctx.fillRect(14, height - 38, 330, 26);
-          ctx.strokeStyle = '#111111';
-          ctx.lineWidth = 2.5;
-          ctx.strokeRect(14, height - 38, 330, 26);
-          ctx.fillStyle = '#111111';
           ctx.font = '700 11px "JetBrains Mono", monospace';
           ctx.textBaseline = 'middle';
-          ctx.fillText(
-            `NALA // ALT ${coordinates.altitudeMeters}m | ${coordinates.lat.toFixed(4)}, ${coordinates.lon.toFixed(4)}`,
-            22,
-            height - 25
-          );
+          const caption = flightCaption(flightInfo);
+          const captionW = ctx.measureText(caption).width + 16;
+          ctx.fillStyle = '#FAF5E8';
+          ctx.fillRect(14, height - 38, captionW, 26);
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(14, height - 38, captionW, 26);
+          ctx.fillStyle = '#111111';
+          ctx.fillText(caption, 22, height - 25);
         };
 
         drawFrame();
@@ -581,10 +606,10 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 />
                 <div className="relative z-10 comic-panel bg-[#FFFFFF] text-[#111111] px-7 py-5 text-center flex flex-col items-center gap-2">
                   <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    {t?.liveFeedPaused ?? 'LIVE FEED PAUSED'}
+                    {t.liveFeedPaused}
                   </span>
                   <p className="font-headline text-headline-lg uppercase tracking-wider text-[#111111]">
-                    {t?.cameraReady ?? 'CAMERA READY'}
+                    {t.cameraReady}
                   </p>
                 </div>
               </div>
@@ -596,14 +621,13 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
                 <div className="absolute inset-0 bg-pop-yellow border-[3px] border-[#111111] translate-x-2.5 translate-y-2.5 -rotate-1" />
                 <div className="relative comic-panel bg-[#FFFFFF] text-[#111111] p-6 flex flex-col items-center text-center gap-2.5 -rotate-1">
                   <span className="bg-pop-red text-on-pop-red border-2 border-[#111111] px-3 py-0.5 font-mono text-[10px] font-bold uppercase">
-                    {t?.readyToDetect ?? 'READY TO DETECT'}
+                    {t.readyToDetect}
                   </span>
                   <p className="font-headline text-headline-lg uppercase tracking-wider leading-none">
-                    {t?.uploadYourMedia ?? 'UPLOAD YOUR MEDIA!'}
+                    {t.uploadYourMedia}
                   </p>
                   <p className="font-body text-body-md text-[#111111]/85">
-                    {t?.uploadMediaDesc ??
-                      'Upload a drone photo or video in the left panel to start detecting fire, smoke, and spread direction.'}
+                    {t.uploadMediaDesc}
                   </p>
                 </div>
               </div>
@@ -618,6 +642,7 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               controls
               playsInline
               onLoadedMetadata={() => setMediaDimsVersion((v) => v + 1)}
+              onError={onMediaError}
               className="w-full h-full object-cover block"
             />
           ) : (
@@ -626,8 +651,13 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               src={uploadedMedia.url}
               alt="Uploaded drone image with wildfire and smoke detections"
               onLoad={() => setMediaDimsVersion((v) => v + 1)}
+              onError={onMediaError}
               className="w-full h-full object-cover block select-none"
             />
+          )}
+
+          {statusMessage && (
+            <StatusBanner t={t} message={statusMessage} onDismiss={onDismissStatus} />
           )}
 
           {/* Mobile & Tablet Front/Back Camera Switch Button (hidden on desktop lg+) */}
@@ -636,14 +666,14 @@ export const DroneViewport = forwardRef<DroneViewportHandle, DroneViewportProps>
               id="switch-camera-btn"
               type="button"
               onClick={() => setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))}
-              title={t?.switchCameraTooltip ?? 'Switch Front / Back Camera'}
-              aria-label={t?.switchCameraTooltip ?? 'Switch Front / Back Camera'}
+              title={t.switchCameraTooltip}
+              aria-label={t.switchCameraTooltip}
               className="lg:hidden absolute top-2.5 right-2.5 z-20 comic-badge comic-btn-press bg-[#FACC15] text-[#111111] px-2.5 py-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 flip_camera_ios
               </span>
-              <span>{t?.switchCamera ?? 'FLIP CAMERA'}</span>
+              <span>{t.switchCamera}</span>
             </button>
           )}
 

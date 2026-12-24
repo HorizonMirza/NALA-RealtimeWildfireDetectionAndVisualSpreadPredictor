@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { FeedMode, TelemetryLogEvent, WindVector } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
+import { directionText, type Orientation } from '../utils/direction';
 
 interface TelemetryPanelProps {
   t: TranslationStrings;
@@ -10,6 +11,7 @@ interface TelemetryPanelProps {
   expandingHotspots: number;
   totalEvents: number;
   wind: WindVector;
+  orientation: Orientation;
   isStreaming: boolean;
   logs: TelemetryLogEvent[];
   onExportCsv: () => void;
@@ -24,6 +26,7 @@ export function TelemetryPanel({
   expandingHotspots,
   totalEvents,
   wind,
+  orientation,
   isStreaming,
   logs,
   onExportCsv,
@@ -46,11 +49,8 @@ export function TelemetryPanel({
           ? t.riskModerate
           : t.riskLow;
 
-  const localizedDir =
-    t.dirMap[wind.directionLabel as keyof typeof t.dirMap] ?? wind.directionLabel;
-
   const windDisplay = isStreaming && wind.known !== false
-    ? `${localizedDir} ${wind.speedKmh} km/h`
+    ? `${directionText(wind.degrees, orientation, t)} ${wind.speedKmh} km/h`
     : t.unknown;
 
   return (
@@ -84,7 +84,11 @@ export function TelemetryPanel({
 
           <article className="comic-panel bg-bg-card text-ink-black px-2.5 py-2">
             <p className="font-mono text-[10px] uppercase font-bold">{t.inferredWind}</p>
-            <p className="font-headline text-headline-md uppercase leading-tight mt-0.5 truncate">
+            <p
+              className={`font-headline uppercase leading-tight mt-0.5 ${
+                windDisplay.length > 12 ? 'text-title-md' : 'text-headline-md'
+              }`}
+            >
               {windDisplay}
             </p>
           </article>

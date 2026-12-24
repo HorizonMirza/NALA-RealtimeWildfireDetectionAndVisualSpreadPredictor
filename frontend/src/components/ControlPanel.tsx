@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import type { FeedMode, UploadedMedia } from '../types/nala';
+import type { FeedMode, FlightInfo, UploadedMedia } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
 import { DetectionParametersSlot } from './slots/DetectionParametersSlot';
+import { FlightInfoSlot } from './slots/FlightInfoSlot';
 
 interface ControlPanelProps {
   t: TranslationStrings;
@@ -22,6 +23,8 @@ interface ControlPanelProps {
   spreadWindowFrames: number;
   onSpreadWindowChange: (v: number) => void;
   windAlpha: number;
+  flightInfo: FlightInfo;
+  onFlightInfoChange: (next: FlightInfo) => void;
   onWindAlphaChange: (v: number) => void;
   onResetSettings: () => void;
   className?: string;
@@ -46,6 +49,8 @@ export function ControlPanel({
   spreadWindowFrames,
   onSpreadWindowChange,
   windAlpha,
+  flightInfo,
+  onFlightInfoChange,
   onWindAlphaChange,
   onResetSettings,
   className = '',
@@ -63,7 +68,7 @@ export function ControlPanel({
     <aside
       className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col justify-between gap-3 lg:gap-2 lg:min-h-0 lg:h-full lg:overflow-hidden`}
     >
-      <div className="flex flex-col gap-2 min-h-0">
+      <div className="comic-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
         {/* Mode Switch */}
         <section className="flex flex-col gap-1">
           <span className="font-headline text-title-md uppercase tracking-wide leading-none">
@@ -155,6 +160,8 @@ export function ControlPanel({
           onWindAlphaChange={onWindAlphaChange}
           onResetDefaults={onResetSettings}
         />
+
+        <FlightInfoSlot t={t} value={flightInfo} onChange={onFlightInfoChange} />
       </div>
 
       {/* Mode-Specific Action Buttons */}

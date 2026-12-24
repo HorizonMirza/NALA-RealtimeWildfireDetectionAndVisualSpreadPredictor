@@ -1,130 +1,51 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, noticeForError, openLiveFrameInferenceSocket } from './nalaApi';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { formatNalaFilename, openLiveFrameInferenceSocket } from './nalaApi';
 
 class FakeSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
-  static all: FakeSocket[] = [];
+  static last: FakeSocket;
 
-  readyState = FakeSocket.CONNECTING;
+  readyState = FakeSocket.OPEN;
   sent: string[] = [];
-  onopen?: () => void;
   onmessage?: (event: { data: string }) => void;
-  onclose?: () => void;
 
   constructor(readonly url: string) {
-    FakeSocket.all.push(this);
-  }
-  open() {
-    this.readyState = FakeSocket.OPEN;
-    this.onopen?.();
+    FakeSocket.last = this;
   }
   send(data: string) {
     this.sent.push(data);
   }
-  reply(data: unknown) {
-    this.onmessage?.({ data: JSON.stringify(data) });
-  }
   close() {
     this.readyState = 3;
-    this.onclose?.();
   }
 }
 
 const PARAMS = { conf: 0.25, iou: 0.45, windowFrames: 30, alpha: 0.7 };
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.stubGlobal('window', globalThis);
-  vi.stubGlobal('WebSocket', FakeSocket);
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  FakeSocket.all = [];
-});
-
+beforeEach(() => vi.stubGlobal('WebSocket', FakeSocket));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
-function openSocket() {
+it('sends one frame at a time over /ws/frame', () => {
   const onUpdate = vi.fn();
-  const onStatus = vi.fn();
-  const handle = openLiveFrameInferenceSocket(onUpdate, onStatus);
-  return { handle, onUpdate, onStatus, socket: () => FakeSocket.all[FakeSocket.all.length - 1] };
-}
-
-describe('live frame socket', () => {
-  it('sends one frame at a time and frees up after an error reply', () => {
-    const { handle, onUpdate, onStatus, socket } = openSocket();
-    expect(handle.sendFrame('a', PARAMS)).toBe(false);
-    socket().open();
-    expect(handle.sendFrame('a', PARAMS)).toBe(true);
-    expect(handle.sendFrame('b', PARAMS)).toBe(false);
-    socket().reply({ error: 'Inference failed.', code: 'inference_failed' });
-    expect(onUpdate).not.toHaveBeenCalled();
-    expect(onStatus).toHaveBeenLastCalledWith('failing');
-    expect(handle.sendFrame('c', PARAMS)).toBe(true);
-    socket().reply({ detections: [] });
-    expect(onUpdate).toHaveBeenCalledTimes(1);
-    expect(onStatus).toHaveBeenLastCalledWith('live');
-  });
-
-  it('reconnects with growing delays and tells the operator', () => {
-    const { onStatus, socket } = openSocket();
-    socket().open();
-    socket().close();
-    expect(onStatus).toHaveBeenLastCalledWith('reconnecting');
-    vi.advanceTimersByTime(1000);
-    expect(FakeSocket.all).toHaveLength(2);
-    socket().close();
-    vi.advanceTimersByTime(1000);
-    expect(FakeSocket.all).toHaveLength(2);
-    vi.advanceTimersByTime(1000);
-    expect(FakeSocket.all).toHaveLength(3);
-  });
-
-  it('keeps showing that the server is full instead of a lost connection', () => {
-    const { onStatus, socket } = openSocket();
-    socket().open();
-    socket().reply({ error: 'The server is busy.', code: 'busy' });
-    socket().close();
-    expect(onStatus).toHaveBeenLastCalledWith('busy');
-    vi.advanceTimersByTime(1000);
-    expect(FakeSocket.all).toHaveLength(2);
-  });
-
-  it('reports a slow start and drops a connection that never answers', () => {
-    const { handle, onStatus, socket } = openSocket();
-    vi.advanceTimersByTime(3000);
-    expect(onStatus).toHaveBeenLastCalledWith('connecting');
-    socket().open();
-    handle.sendFrame('a', PARAMS);
-    vi.advanceTimersByTime(45_000);
-    expect(onStatus).toHaveBeenLastCalledWith('reconnecting');
-  });
-
-  it('stays closed after disconnect', () => {
-    const { handle, socket } = openSocket();
-    socket().open();
-    handle.disconnect();
-    vi.advanceTimersByTime(60_000);
-    expect(FakeSocket.all).toHaveLength(1);
-  });
+  const handle = openLiveFrameInferenceSocket(onUpdate);
+  const socket = FakeSocket.last;
+  expect(socket.url).toMatch(/\/ws\/frame$/);
+  expect(handle.sendFrame('a', PARAMS)).toBe(true);
+  expect(handle.sendFrame('b', PARAMS)).toBe(false);
+  expect(JSON.parse(socket.sent[0])).toEqual({ frame: 'a', ...PARAMS });
+  socket.onmessage?.({ data: '{"detections":[]}' });
+  expect(onUpdate).toHaveBeenCalledWith({ detections: [] });
+  expect(handle.sendFrame('b', PARAMS)).toBe(true);
+  handle.disconnect();
+  expect(handle.sendFrame('c', PARAMS)).toBe(false);
 });
 
-describe('noticeForError', () => {
-  it.each([
-    [413, 'fileTooLarge'],
-    [429, 'serverBusy'],
-    [503, 'serverBusy'],
-    [400, 'fileUnreadable'],
-    [500, 'saveFailed'],
-  ] as const)('maps status %i to %s', (status, notice) => {
-    expect(noticeForError(new ApiError('Failed', status), 'saveFailed')).toBe(notice);
-  });
-
-  it('falls back when the request never reached the server', () => {
-    expect(noticeForError(new TypeError('Failed to fetch'), 'uploadFailed')).toBe('uploadFailed');
-  });
+it('names files like "Nala - HH.MM - D Month YYYY.ext"', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 9, 9, 5));
+  expect(formatNalaFilename('mp4')).toBe('Nala - 09.05 - 9 December 2026.mp4');
 });

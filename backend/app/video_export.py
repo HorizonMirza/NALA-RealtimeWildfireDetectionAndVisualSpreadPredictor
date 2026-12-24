@@ -1,19 +1,15 @@
-"""Renders the full annotated MP4 with the same visuals as the website."""
+"""Renders an uploaded video to an annotated MP4 that looks like the website."""
 
 import math
+from collections import deque
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Any, List
 
 import cv2
 import numpy as np
 
-from app.spread_engine import (
-    Detection,
-    SpreadEngine,
-    TrackedDetection,
-    direction_label,
-    vector_to_spread,
-)
+from app.detection import IouTracker, normalize_class, vector_to_wind
+from app.spread_tracker import estimate_smoke_wind
 
 
 def _draw_dashed_line(img, p1, p2, color, thickness=2, dash_len=8, gap_len=5):
@@ -32,35 +28,6 @@ def _draw_dashed_line(img, p1, p2, color, thickness=2, dash_len=8, gap_len=5):
         pos += dash_len + gap_len
 
 
-PILL_FONT_SCALE = 0.45
-PILL_PAD_X, PILL_PAD_Y = 7, 5
-
-
-def _spread_pill_size(text: str):
-    (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, PILL_FONT_SCALE, 1)
-    return text_w + PILL_PAD_X * 2, text_h + PILL_PAD_Y * 2
-
-
-def _draw_spread_pill(frame, text: str, x: float, y: float, frame_w: int, frame_h: int):
-    """Yellow direction tag, kept inside the frame."""
-    yellow_bgr, ink_bgr = (21, 204, 250), (17, 17, 17)
-    tag_w, tag_h = _spread_pill_size(text)
-    tx = int(max(8, min(frame_w - tag_w - 8, x)))
-    ty = int(max(8, min(frame_h - tag_h - 8, y)))
-    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), yellow_bgr, -1)
-    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), ink_bgr, 2)
-    cv2.putText(
-        frame,
-        text,
-        (tx + PILL_PAD_X, ty + tag_h - PILL_PAD_Y),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        PILL_FONT_SCALE,
-        ink_bgr,
-        1,
-        cv2.LINE_AA,
-    )
-
-
 def _draw_bx3_spread_vector(
     frame,
     start_x: float,
@@ -72,7 +39,7 @@ def _draw_bx3_spread_vector(
     direction_label: str,
     speed_kmh: int,
 ):
-    """OpenCV replica of the website's BX3 yellow cone + yellow shaft + red arrowhead + spread pill."""
+    """Exact OpenCV replica of the website's BX3 yellow cone + yellow shaft + red arrowhead + spread pill."""
     yellow_bgr = (21, 204, 250)  # #FACC15
     red_bgr = (41, 56, 217)      # #D93829
     ink_bgr = (17, 17, 17)       # #111111
@@ -132,30 +99,34 @@ def _draw_bx3_spread_vector(
     cv2.polylines(frame, [head_pts], True, ink_bgr, 2, cv2.LINE_AA)
 
     # 4. Yellow spread pill tag past the arrow tip (matching website SPREAD -> DIR (XX KM/H))
-    text = f"SPREAD -> {direction_label} ({speed_kmh} KM/H)"
-    tag_w, tag_h = _spread_pill_size(text)
-    # Far enough along the arrow that the pill clears the arrowhead at every angle
-    clearance = 10.0 + abs(math.cos(rad)) * tag_w / 2 + abs(math.sin(rad)) * tag_h / 2
-    _draw_spread_pill(
-        frame,
-        text,
-        tip_x + math.cos(rad) * clearance - tag_w / 2,
-        tip_y + math.sin(rad) * clearance - tag_h / 2,
-        frame_w,
-        frame_h,
-    )
+    spread_txt = f"SPREAD -> {direction_label} ({speed_kmh} KM/H)"
+    font_scale = 0.45
+    (tw, th), _ = cv2.getTextSize(spread_txt, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
+    pad_x, pad_y = 7, 5
+    tag_w = tw + pad_x * 2
+    tag_h = th + pad_y * 2
+    ox = math.cos(rad) * 16.0
+    oy = math.sin(rad) * 16.0
+    tx = int(max(8, min(frame_w - tag_w - 8, tip_x + ox - tag_w / 2)))
+    ty = int(max(8, min(frame_h - tag_h - 8, tip_y + oy - tag_h / 2)))
+    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), yellow_bgr, -1)
+    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), ink_bgr, 2)
+    cv2.putText(frame, spread_txt, (tx + pad_x, ty + tag_h - pad_y), cv2.FONT_HERSHEY_SIMPLEX, font_scale, ink_bgr, 1, cv2.LINE_AA)
 
 
-def render_annotated_video(
-    detect: Callable[[np.ndarray], List[Detection]],
+def render_full_annotated_video(
+    model,
     video_path: str,
     output_video_path: str,
+    conf: float,
+    iou: float,
     window_frames: int,
     alpha: float,
-    progress_cb: Optional[Callable[[int], None]] = None,
+    progress_cb=None,
 ) -> int:
     """
-    Processes the whole video with `detect` and the spread engine and writes an annotated MP4.
+    Processes 100% of the uploaded video duration with YOLO26s + isolated IoU tracking
+    + Farneback Optical Flow + spread risk cones and writes an annotated MP4.
     """
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -171,13 +142,14 @@ def render_annotated_video(
     Path(output_video_path).parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(output_video_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
-    # Detecting on every 2nd frame of >=24 FPS videos keeps CPU rendering bearable
-    detect_stride = 2 if fps >= 24.0 else 1
-    # The engine only sees detection passes, so scale the window by the stride
-    engine_window = max(5, window_frames // detect_stride)
-    engine = SpreadEngine()
-    tracked: List[TrackedDetection] = []
+    wind_history: deque = deque(maxlen=15)
+    tracker = IouTracker()
+    prev_gray = None
     frame_count = 0
+    # Run YOLO26s every 2nd frame on >=24 FPS videos for ~2.5x faster full-duration CPU rendering
+    detect_stride = 2 if fps >= 24.0 else 1
+    last_frame_dets: List[Any] = []
+    last_wind_info = vector_to_wind(None, None)
 
     try:
         while True:
@@ -186,16 +158,53 @@ def render_annotated_video(
                 break
 
             if frame_count % detect_stride == 0:
-                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                tracked = engine.update(gray, detect(frame), engine_window, alpha).detections
+                curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                results = model.predict(source=frame, conf=conf, iou=iou, imgsz=640, verbose=False)
+
+                smoke_boxes = []
+                frame_dets = []
+                tracker.start_frame()
+
+                if results and results[0].boxes is not None and len(results[0].boxes) > 0:
+                    boxes = results[0].boxes
+                    xyxy_list = boxes.xyxy.cpu().numpy()
+                    confs = boxes.conf.cpu().numpy()
+                    clss = boxes.cls.int().cpu().tolist()
+
+                    for xyxy, score, cls_id in zip(xyxy_list, confs, clss):
+                        x1, y1, x2, y2 = map(int, xyxy)
+                        cls_type = normalize_class(str(model.names[cls_id]))
+                        if cls_type == "smoke":
+                            smoke_boxes.append((x1, y1, x2, y2))
+
+                        box_tuple = (float(x1), float(y1), float(x2), float(y2))
+                        track_id = tracker.assign(box_tuple)
+                        frame_dets.append((cls_type, (x1, y1, x2, y2), float(score), track_id))
+
+                # Farneback Optical Flow Wind Estimation
+                wind_vec = estimate_smoke_wind(prev_gray, curr_gray, smoke_boxes)
+                if wind_vec is not None:
+                    wind_history.append(wind_vec)
+
+                wind_vx = float(np.mean([v[0] for v in wind_history])) if wind_history else None
+                wind_vy = float(np.mean([v[1] for v in wind_history])) if wind_history else None
+                last_wind_info = vector_to_wind(wind_vx, wind_vy)
+                last_frame_dets = frame_dets
+                prev_gray = curr_gray
 
             # Draw detections identical to website (BX5 Heatmap Box + BX3 Spread Vector)
             min_dim = min(w, h)
+            wind_deg = float(last_wind_info.get("degrees", 0))
+            wind_speed = int(last_wind_info.get("speedKmh", 0))
+            wind_dir = str(last_wind_info.get("directionLabel", "N"))
+            rad_default = math.radians(wind_deg - 90.0)
+            base_reach = min_dim * (0.14 + (wind_speed / 45.0) * 0.12)
             window_factor = 0.75 + (window_frames / 120.0) * 0.45
+            alpha_factor = 0.8 + alpha * 0.35
+            arrow_len = min(min_dim * 0.28, base_reach * window_factor * alpha_factor)
 
-            for det in tracked:
-                x1, y1, x2, y2 = (int(v) for v in det.box)
-                is_fire = det.cls_type == "fire"
+            for cls_type, (x1, y1, x2, y2), score, track_id in last_frame_dets:
+                is_fire = cls_type == "fire"
                 box_bgr = (41, 56, 217) if is_fire else (21, 204, 250)
                 text_bgr = (255, 255, 255) if is_fire else (17, 17, 17)
 
@@ -210,7 +219,7 @@ def render_annotated_video(
                 # BX5: Double ink border + clean label pill (same format as website: ID:01 FIRE [93%])
                 cv2.rectangle(frame, (x1, y1), (x2, y2), (17, 17, 17), 5)
                 cv2.rectangle(frame, (x1, y1), (x2, y2), box_bgr, 2)
-                tag_txt = f"ID:{det.track_id:02d} {det.cls_type.upper()} [{int(det.score * 100)}%]"
+                tag_txt = f"ID:{track_id:02d} {cls_type.upper()} [{int(score * 100)}%]"
                 (tw, th), _ = cv2.getTextSize(tag_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1)
                 ty = max(th + 10, y1 - 4)
                 # Drop shadow + pill
@@ -220,23 +229,18 @@ def render_annotated_video(
                 cv2.putText(frame, tag_txt, (x1 + 6, ty - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.48, text_bgr, 1, cv2.LINE_AA)
 
                 # BX3: Exact same yellow cone + yellow shaft + red arrowhead + spread pill as website
-                spread = vector_to_spread(det.spread)
-                if spread is not None:
-                    base_reach = min_dim * (0.14 + (spread["speedKmh"] / 45.0) * 0.12)
+                if is_fire:
                     _draw_bx3_spread_vector(
                         frame,
                         float(x1 + (x2 - x1) / 2.0),
                         float(y1 + (y2 - y1) / 2.0),
-                        math.radians(spread["degrees"] - 90.0),
-                        min(min_dim * 0.28, base_reach * window_factor),
+                        rad_default,
+                        arrow_len,
                         w,
                         h,
-                        direction_label(spread["degrees"]),
-                        spread["speedKmh"],
+                        wind_dir,
+                        wind_speed,
                     )
-                elif is_fire:
-                    # Every fire keeps its direction tag; "?" means that no movement was measured yet
-                    _draw_spread_pill(frame, "SPREAD -> ?", x1, y2 + 8, w, h)
 
             writer.write(frame)
             frame_count += 1

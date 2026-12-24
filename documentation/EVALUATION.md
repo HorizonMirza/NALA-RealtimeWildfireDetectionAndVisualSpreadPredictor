@@ -17,7 +17,6 @@ The validation numbers below were read from the training records stored inside t
 
 Both were trained at 640 px on the full training split (batch 16 for YOLO26s, 8 for RT-DETR-L). RT-DETR-L was still improving when its record stops, so this is not a fair comparison of the two models.
 
-
 ## 2. Prepare
 Python 3.11 and an NVIDIA GPU are recommended.
 ```bash
@@ -40,7 +39,7 @@ The result is only fair if none of the test images were used to train those weig
 ```bash
 cd backend
 python training/train_ultralytics.py     # YOLO26s and RT-DETR-L, 60 epochs at 640 px
-python training/train_faster_rcnn.py     # Faster R-CNN baseline, 12 epochs
+python training/train_faster_rcnn.py     # Faster R-CNN baseline, 1 epoch
 ```
 Add `--quick` to check that a script runs from start to finish. Numbers from a `--quick` run mean nothing. Results are saved as CSV files in `backend/outputs/`.
 

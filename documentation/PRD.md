@@ -14,9 +14,8 @@
    - Sliders for Confidence, IoU Threshold, Spread Window, and Wind Weight, with `RESET DEFAULT`.
    - `START CAMERA` in live mode; `SAVE RESULT` and `EXPORT RESULT` in offline mode.
 3. **Viewport (center column):**
-   - Fire (`#D93829`) and smoke (`#FACC15`) boxes drawn on a Canvas 2D overlay, and a spread direction on every fire: a cone and arrow, or `?` while no movement has been measured.
+   - Fire (`#D93829`) and smoke (`#FACC15`) boxes drawn on a Canvas 2D overlay, and a spread cone and arrow on every fire.
    - Directions are compass points with the top of the picture as north.
-   - A comic banner explains problems: camera access, failed uploads or exports, lost connection, busy server.
 4. **Telemetry (right column):** FPS and active detections (live) or total logged events (offline), expanding hotspots, inferred wind, and the event log.
 5. **Export:** annotated `.png` and `.mp4`, and an `.xls` event log.
 6. **Languages and theme:** English and Indonesian, light and dark mode.
@@ -26,5 +25,6 @@
 - Wind and spread speeds are relative estimates from pixel movement, not calibrated measurements.
 - Camera movement counts as wind by design. When the drone moves, the wind and spread readings include that movement.
 - `Total Logged Events` counts detections per analysed frame, not separate fires.
-- The API is public. Rate limits protect it, but there are no user accounts.
+- The spread arrow follows the inferred wind. Without a wind reading, such as on a photo, it shows `N (0 KM/H)`.
+- The API is public and has no user accounts or rate limits.
 - The deployed weights reach mAP@0.5 = 0.75 and recall 0.69 on the D-Fire test set, so some fires and smoke are missed. See [`EVALUATION.md`](./EVALUATION.md).

@@ -35,6 +35,7 @@ class _Boxes:
         # A fire drifting left by 4 px per frame, next to a smoke column that stays put
         x = 400 - 4 * (step % 60)
         self.xyxy = _Tensor([[x, 200, x + 60, 260], [50, 50, 250, 200]])
+        self.xywh = _Tensor([[x + 30, 230, 60, 60], [150, 125, 200, 150]])
         self.conf = _Tensor([0.9, 0.8])
         self.cls = _Tensor([1, 0])
         self.id = _Tensor([1, 2])
@@ -48,11 +49,8 @@ class StubYOLO:
 
     def __init__(self, _weights=None):
         self.step = 0
-        self.fail = False
 
     def predict(self, source=None, **_kwargs):
-        if self.fail:
-            raise RuntimeError("stub failure")
         self.step += 1
         return [types.SimpleNamespace(boxes=_Boxes(self.step), orig_img=source)]
 
@@ -65,6 +63,10 @@ class StubYOLO:
                 return
             yield types.SimpleNamespace(boxes=_Boxes(step), orig_img=frame)
             step += 1
+
+
+# app.spread_tracker imports YOLO when it is loaded, so the stub has to be there first
+sys.modules["ultralytics"] = types.SimpleNamespace(YOLO=StubYOLO)
 
 
 def make_texture(width=1400, height=700, seed=0):
@@ -93,19 +95,17 @@ def video_bytes(frames, tmp_path):
 
 @pytest.fixture
 def api(monkeypatch, tmp_path):
-    """The app module with the stub model, a private output folder and fresh limits."""
+    """The app module with the stub model and a private output folder."""
     import app.main as main
-    from app.limits import RateLimiter, SlotCounter
+    import app.spread_tracker as spread_tracker
 
-    monkeypatch.setitem(sys.modules, "ultralytics", types.SimpleNamespace(YOLO=StubYOLO))
+    monkeypatch.setattr(spread_tracker, "YOLO", StubYOLO)
     monkeypatch.setattr(main, "_MODEL", StubYOLO())
     monkeypatch.setattr(main, "OUTPUTS_DIR", tmp_path)
-    monkeypatch.setattr(main, "upload_limiter", RateLimiter(100, 60))
-    monkeypatch.setattr(main, "export_limiter", RateLimiter(100, 60))
-    monkeypatch.setattr(main, "live_slots", SlotCounter(10, 10))
-    main.RESULTS.clear()
-    yield main
-    main.RESULTS.clear()
+    monkeypatch.setattr(main, "LAST_TRACKED_VIDEO", tmp_path / "last_tracked.mp4")
+    monkeypatch.setattr(main, "RECENT_LOGS", [])
+    monkeypatch.setattr(main, "EXPORT_JOBS", {})
+    return main
 
 
 @pytest.fixture

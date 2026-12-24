@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { FeedMode, TelemetryLogEvent, WindVector } from '../types/nala';
 import type { TranslationStrings } from '../i18n/translations';
-import { directionText } from '../utils/direction';
 
 interface TelemetryPanelProps {
   t: TranslationStrings;
@@ -47,8 +46,11 @@ export function TelemetryPanel({
           ? t.riskModerate
           : t.riskLow;
 
-  const windDisplay = isStreaming && wind.known !== false
-    ? `${directionText(wind.degrees, t)} ${wind.speedKmh} km/h`
+  const localizedDir =
+    t.dirMap[wind.directionLabel as keyof typeof t.dirMap] ?? wind.directionLabel;
+
+  const windDisplay = isStreaming
+    ? `${localizedDir} ${wind.speedKmh} km/h`
     : t.unknown;
 
   return (
@@ -82,11 +84,7 @@ export function TelemetryPanel({
 
           <article className="comic-panel bg-bg-card text-ink-black px-2.5 py-2">
             <p className="font-mono text-[10px] uppercase font-bold">{t.inferredWind}</p>
-            <p
-              className={`font-headline uppercase leading-tight mt-0.5 ${
-                windDisplay.length > 12 ? 'text-title-md' : 'text-headline-md'
-              }`}
-            >
+            <p className="font-headline text-headline-md uppercase leading-tight mt-0.5 truncate">
               {windDisplay}
             </p>
           </article>
@@ -127,7 +125,7 @@ export function TelemetryPanel({
               </p>
             </div>
             <span className="bg-pop-yellow text-on-pop-yellow border-2 border-ink-black px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-              {isStreaming && wind.known !== false ? riskLabel : '-'}
+              {isStreaming ? riskLabel : '-'}
             </span>
           </article>
         </div>

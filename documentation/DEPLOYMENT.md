@@ -38,7 +38,6 @@ Restart Vite (`npm run dev`).
 
 ## 4. Production
 - **Vercel** builds `frontend/`, and **Railway** builds `backend/Dockerfile`. Both deploy every push to `main`.
-- The deployed API uses the limits in `backend/.env.example`. Change them with Railway variables. They are kept in memory, so they apply per server instance.
 - Python packages are pinned in `backend/requirements-api.txt` and `backend/requirements.txt`; PyTorch is pinned in the Dockerfile and in `backend/requirements-training.txt`. Keep these two PyTorch versions the same.
 
 ## 5. Tests

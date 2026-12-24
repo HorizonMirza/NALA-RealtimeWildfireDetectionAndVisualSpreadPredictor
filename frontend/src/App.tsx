@@ -11,12 +11,11 @@ import {
   INITIAL_DETECTIONS,
   INITIAL_LOGS,
   INITIAL_WIND,
-  UNKNOWN_WIND,
   downloadTelemetryLogCsv,
   exportBackendAnnotatedVideo,
+  fetchBackendTrackedVideo,
   formatNalaFilename,
   nalaConfig,
-  noticeForError,
   openLiveFrameInferenceSocket,
   subscribeTelemetryStream,
   triggerBrowserDownload,
@@ -24,10 +23,9 @@ import {
   type LiveFrameSocketHandle,
 } from './services/nalaApi';
 import type {
-  ConnectionStatus,
   DetectionBox,
+  DroneCoordinates,
   FeedMode,
-  NoticeKey,
   RiskLevel,
   TelemetryLogEvent,
   UploadedMedia,
@@ -69,15 +67,17 @@ export function App() {
   const [riskLevel, setRiskLevel] = useState<RiskLevel>('LOW');
   const [fps, setFps] = useState(0);
   const [resolution, setResolution] = useState('1080P');
-  const [wind, setWind] = useState<WindVector>(
-    nalaConfig.useMock ? INITIAL_WIND : UNKNOWN_WIND
-  );
+  const [wind, setWind] = useState<WindVector>(INITIAL_WIND);
   const [detections, setDetections] = useState<DetectionBox[]>(
     nalaConfig.useMock ? INITIAL_DETECTIONS : []
   );
   const [logs, setLogs] = useState<TelemetryLogEvent[]>(nalaConfig.useMock ? INITIAL_LOGS : []);
-  const [notice, setNotice] = useState<NoticeKey | null>(null);
-  const [connection, setConnection] = useState<ConnectionStatus>('live');
+  const [hasTrackedVideo, setHasTrackedVideo] = useState(false);
+  const [coordinates, setCoordinates] = useState<DroneCoordinates>({
+    altitudeMeters: 120,
+    lat: -6.214,
+    lon: 106.8451,
+  });
 
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -126,12 +126,6 @@ export function App() {
   }, []);
 
   const webcamEnabled = isDashboardPage && feedMode === 'live' && isPatrolling;
-
-  const statusMessage = notice
-    ? t.notices[notice]
-    : connection !== 'live'
-      ? t.connection[connection]
-      : null;
 
   const filteredDetections = useMemo(
     () => detections.filter((d) => d.confidence >= confidenceThreshold),
@@ -194,12 +188,11 @@ export function App() {
       if (snapshot.newLogEvent) {
         setLogs((prev) => [snapshot.newLogEvent!, ...prev].slice(0, 100));
       }
-    }, setConnection);
+    });
     liveSocketRef.current = socket;
 
     return () => {
       socket.disconnect();
-      setConnection('live');
       if (liveSocketRef.current === socket) liveSocketRef.current = null;
     };
   }, [shouldStreamLiveFrames, isPatrolling, uploadedMedia?.url]);
@@ -257,7 +250,6 @@ export function App() {
         }
       } catch (err) {
         console.error(err);
-        setNotice(noticeForError(err, 'uploadFailed'));
       }
     }, 350);
 
@@ -298,7 +290,7 @@ export function App() {
     setWindAlpha(0.7);
   }, []);
 
-  // Music toggle: starts/pauses the background loop directly, without the click SFX
+  // Music toggle: starts/pauses TikTok BGM directly without click SFX or toast
   const handleToggleMusic = useCallback(() => {
     const audio = bgmAudioRef.current;
     const next = !musicEnabled;
@@ -358,18 +350,16 @@ export function App() {
       setUploadedMedia({ file, url: objectUrl, type: mediaType, name: file.name });
       setFeedMode('offline');
       setDetections([]);
-      setNotice(null);
-
-      if (!nalaConfig.useMock) {
-        setLogs([]);
-        setExpandingHotspots(0);
-        setTotalEvents(0);
-        setWind(UNKNOWN_WIND);
-      }
 
       // For uploaded video in real backend mode, stream frames live via /ws/frame
       // so bounding boxes, spread vectors, wind speed, and logs sync in real time with video playback!
-      if (mediaType === 'video' && !nalaConfig.useMock) return;
+      if (mediaType === 'video' && !nalaConfig.useMock) {
+        setLogs([]);
+        setExpandingHotspots(0);
+        setTotalEvents(0);
+        setHasTrackedVideo(false);
+        return;
+      }
 
       try {
         const result = await uploadMediaForDetection(file, {
@@ -407,16 +397,15 @@ export function App() {
         if (result.wind) {
           setWind(result.wind);
         }
+        setHasTrackedVideo(Boolean(result.hasTrackedVideo));
       } catch (err) {
         console.error(err);
-        setNotice(noticeForError(err, 'uploadFailed'));
       }
     },
     [confidenceThreshold, iouThreshold, spreadWindowFrames, windAlpha]
   );
 
   const handleTogglePatrol = useCallback(() => {
-    setNotice(null);
     setIsPatrolling((prev) => {
       const next = !prev;
       if (next) {
@@ -431,7 +420,6 @@ export function App() {
       return;
     }
 
-    setNotice(null);
     setIsExportingVideo(true);
     setExportProgress(5);
     try {
@@ -449,6 +437,12 @@ export function App() {
         );
         const filename = formatNalaFilename('mp4');
         triggerBrowserDownload(blob, filename);
+      } else if (!nalaConfig.useMock && hasTrackedVideo && uploadedMedia?.type !== 'image') {
+        setExportProgress(50);
+        const blob = await fetchBackendTrackedVideo();
+        setExportProgress(100);
+        const filename = formatNalaFilename('mp4');
+        triggerBrowserDownload(blob, filename);
       } else if (viewportRef.current) {
         // 2. Uploaded PHOTO -> Direct high-res annotated PNG (Nala - HH.MM - D Month YYYY.png)
         //    or Mock Mode Video -> Full duration WebM
@@ -458,7 +452,6 @@ export function App() {
       }
     } catch (err) {
       console.error(err);
-      setNotice(noticeForError(err, 'saveFailed'));
     } finally {
       window.setTimeout(() => {
         setIsExportingVideo(false);
@@ -468,6 +461,7 @@ export function App() {
   }, [
     feedMode,
     uploadedMedia,
+    hasTrackedVideo,
     confidenceThreshold,
     iouThreshold,
     spreadWindowFrames,
@@ -479,17 +473,13 @@ export function App() {
       await downloadTelemetryLogCsv(logs);
     } catch (err) {
       console.error(err);
-      setNotice('logExportFailed');
     }
   }, [logs]);
 
-  const handleWebcamError = useCallback((reason: NoticeKey) => {
-    setNotice(reason);
+  const handleWebcamError = useCallback((reason: string) => {
+    console.warn('[NALA Webcam]', reason);
     setIsPatrolling(false);
   }, []);
-
-  const handleMediaError = useCallback(() => setNotice('fileUnreadable'), []);
-  const handleDismissNotice = useCallback(() => setNotice(null), []);
 
   if (isNotFoundPage) {
     return <NotFoundPage t={t} onGoHome={() => navigateTo('/welcome')} />;
@@ -497,7 +487,7 @@ export function App() {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col gap-2.5 p-2 sm:p-2.5 max-w-[1600px] mx-auto">
-      {/* Background music (muted by default) */}
+      {/* Background Music (TikTok Audio, Default Muted, Plays Directly on Unmute Click) */}
       <audio ref={bgmAudioRef} src="/assets/bgm.mp3" loop preload="auto" />
 
       {/* 1. Solid Red Pop-Art Top Bar */}
@@ -555,10 +545,11 @@ export function App() {
           riskLevel={riskLevel}
           fps={fps}
           resolution={resolution}
-          onMediaError={handleMediaError}
-          statusMessage={statusMessage}
-          onDismissStatus={notice ? handleDismissNotice : undefined}
+          coordinates={coordinates}
+          onCoordinatesChange={setCoordinates}
+          wind={wind}
           spreadWindowFrames={spreadWindowFrames}
+          windAlpha={windAlpha}
           onWebcamFrame={handleWebcamFrame}
           t={t}
           className="order-1 md:col-span-2 lg:col-span-1 lg:order-2"

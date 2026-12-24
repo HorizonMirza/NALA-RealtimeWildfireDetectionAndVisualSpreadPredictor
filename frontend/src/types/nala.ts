@@ -17,19 +17,13 @@ export interface DetectionBox {
     height: number;
   };
   tag?: string;
-  /** Predicted spread (wind fused with fire movement); absent when it cannot be inferred */
-  spread?: SpreadVector | null;
 }
 
-export type SpreadVector = Pick<WindVector, 'degrees' | 'speedKmh'>;
-
 export interface WindVector {
-  /** Clockwise from the top of the picture: 0 = up, 90 = right. See utils/direction.ts */
-  degrees: number;
+  directionLabel: 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+  degrees: number; // 0 = N, 45 = NE, 90 = E, etc.
   speedKmh: number;
   spreadRisk: RiskLevel;
-  /** false when no wind could be inferred (e.g. no smoke in view) */
-  known?: boolean;
 }
 
 export interface TelemetryLogEvent {
@@ -45,18 +39,11 @@ export interface TelemetryLogEvent {
   sector?: string;
 }
 
-/** Problems shown to the operator; each has a text in i18n under `notices` */
-export type NoticeKey =
-  | 'cameraDenied'
-  | 'cameraUnavailable'
-  | 'uploadFailed'
-  | 'fileUnreadable'
-  | 'fileTooLarge'
-  | 'serverBusy'
-  | 'saveFailed'
-  | 'logExportFailed';
-
-export type ConnectionStatus = 'live' | 'connecting' | 'reconnecting' | 'busy' | 'failing';
+export interface DroneCoordinates {
+  altitudeMeters: number;
+  lat: number;
+  lon: number;
+}
 
 export interface TelemetrySnapshot {
   activeHotspots: number;
@@ -86,3 +73,5 @@ export interface DetectionParametersSlotProps {
   onSpreadWindowChange?: (value: number) => void;
   onWindAlphaChange?: (value: number) => void;
 }
+
+export type LiveVideoSource = 'webcam-0' | 'drone-sim' | 'rtsp-stream';

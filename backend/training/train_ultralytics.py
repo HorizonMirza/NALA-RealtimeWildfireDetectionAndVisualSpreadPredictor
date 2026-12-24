@@ -60,8 +60,6 @@ def main():
             "Model": name,
             **summarise(metrics),
             "FPS": round(measure_fps(best_model, TEST_IMG_DIR, imgsz), 2),
-            "Epochs": epochs,
-            "Image size": imgsz,
             "Weights": str(best_weights),
         })
 

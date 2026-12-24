@@ -1,41 +1,36 @@
-import time
+"""
+Trains YOLO26s and RT-DETR-L on the same data and compares them on the test split.
+
+Run from backend/:  python training/train_ultralytics.py
+Pipeline check:     python training/train_ultralytics.py --quick   (numbers are meaningless)
+"""
+
+import argparse
 from pathlib import Path
-import cv2
+
 import pandas as pd
-import torch
-from ultralytics import YOLO, RTDETR
+from ultralytics import RTDETR, YOLO
+
+from evaluate import measure_fps, summarise
 
 DATA_YAML = "wildfire_dataset/dataset.yaml"
 TEST_IMG_DIR = Path("wildfire_dataset/test/images")
 OUT_CSV = Path("outputs/benchmark_ultralytics.csv")
-EPOCHS = 2 #ganti 60 lagi nanti
-IMGSZ = 320 #ganti 640 lagi nanti
 
 MODELS = [
-    ("YOLO26s", YOLO, "yolo26s.pt", 8), #nanti ganti 16
-    ("RT-DETR-L", RTDETR, "rtdetr-l.pt", 4), #nanti ganti 8
+    ("YOLO26s", YOLO, "yolo26s.pt", 16),
+    ("RT-DETR-L", RTDETR, "rtdetr-l.pt", 8),
 ]
 
 
-def measure_fps(model, img_dir: Path, num_images: int = 20) -> float: #num_images nanti jadi 200
-    img_paths = [p for p in img_dir.glob("*") if p.suffix.lower() in {".jpg", ".jpeg", ".png"}][:num_images]
-    frames = [cv2.imread(str(p)) for p in img_paths]
-    frames = [f for f in frames if f is not None]
-
-    for f in frames[:10]:
-        model.predict(f, imgsz=IMGSZ, verbose=False)
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
-
-    start = time.perf_counter()
-    for f in frames:
-        model.predict(f, imgsz=IMGSZ, verbose=False)
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
-    return len(frames) / max(time.perf_counter() - start, 1e-6)
-
-
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--epochs", type=int, default=60)
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--quick", action="store_true", help="1 epoch on 1%% of the data, only to check that it runs")
+    args = parser.parse_args()
+    epochs, imgsz, fraction = (1, 320, 0.01) if args.quick else (args.epochs, args.imgsz, 1.0)
+
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     results = []
 
@@ -44,10 +39,10 @@ def main():
         model = cls(weights)
         model.train(
             data=DATA_YAML,
-            epochs=EPOCHS,
-            imgsz=IMGSZ,
+            epochs=epochs,
+            imgsz=imgsz,
             batch=batch_size,
-            fraction=[40, 10, 10], #nanti apus
+            fraction=fraction,
             patience=15,
             seed=42,
             project="benchmark_runs",
@@ -60,19 +55,13 @@ def main():
             best_weights = Path(model.trainer.last)
 
         best_model = cls(str(best_weights))
-        m = best_model.val(data=DATA_YAML, split="test", imgsz=IMGSZ)
-        fps = measure_fps(best_model, TEST_IMG_DIR)
-
-        p, r = float(m.box.mp), float(m.box.mr)
-        f1 = 2 * p * r / (p + r + 1e-9)
+        metrics = best_model.val(data=DATA_YAML, split="test", imgsz=imgsz)
         results.append({
             "Model": name,
-            "mAP@0.5": round(float(m.box.map50), 4),
-            "mAP@0.5:0.95": round(float(m.box.map), 4),
-            "Precision": round(p, 4),
-            "Recall": round(r, 4),
-            "F1-Score": round(f1, 4),
-            "FPS": round(fps, 2),
+            **summarise(metrics),
+            "FPS": round(measure_fps(best_model, TEST_IMG_DIR, imgsz), 2),
+            "Epochs": epochs,
+            "Image size": imgsz,
             "Weights": str(best_weights),
         })
 

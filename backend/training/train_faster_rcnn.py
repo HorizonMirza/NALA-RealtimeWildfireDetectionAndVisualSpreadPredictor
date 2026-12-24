@@ -1,3 +1,11 @@
+"""
+Trains Faster R-CNN as a baseline for YOLO26s and measures it on the test split.
+
+Run from backend/:  python training/train_faster_rcnn.py
+Pipeline check:     python training/train_faster_rcnn.py --quick   (numbers are meaningless)
+"""
+
+import argparse
 import time
 from pathlib import Path
 import cv2
@@ -12,10 +20,9 @@ from tqdm import tqdm
 DATASET_ROOT = Path("wildfire_dataset")
 OUT_WEIGHTS = Path("weights/faster_rcnn_best.pth")
 OUT_CSV = Path("outputs/benchmark_faster_rcnn.csv")
-EPOCHS = 1 #nanti ganti jadi 1
-BATCH_SIZE = 4
 LR = 1e-4
 NUM_CLASSES = 3  # 0: background, 1: smoke, 2: fire
+SEED = 42
 
 
 class YoloToFRCNNDataset(Dataset):
@@ -81,7 +88,7 @@ def evaluate(model, loader, device):
 
 
 @torch.no_grad()
-def measure_fps(model, dataset, device, num_images: int = 10) -> float: #num_images jadi 200 nnti
+def measure_fps(model, dataset, device, num_images: int = 200) -> float:
     model.eval()
     samples = [dataset[i][0].to(device) for i in range(min(num_images, len(dataset)))]
     for s in samples[:10]:
@@ -97,7 +104,19 @@ def measure_fps(model, dataset, device, num_images: int = 10) -> float: #num_ima
     return len(samples) / max(time.perf_counter() - start, 1e-6)
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--batch", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--quick", action="store_true", help="1 epoch on a few images, only to check that it runs")
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+    epochs = 1 if args.quick else args.epochs
+    torch.manual_seed(SEED)
     OUT_WEIGHTS.parent.mkdir(parents=True, exist_ok=True)
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
 
@@ -105,19 +124,24 @@ def main():
     print(f"Using device: {device}")
 
     train_ds = YoloToFRCNNDataset(DATASET_ROOT / "train")
+    val_ds = YoloToFRCNNDataset(DATASET_ROOT / "val")
     test_ds = YoloToFRCNNDataset(DATASET_ROOT / "test")
-    train_ds.imgs = train_ds.imgs[:20] #nanti apus
-    test_ds.imgs = test_ds.imgs[:10] #nanti apus
-    train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2, collate_fn=collate_fn)
-    test_loader = DataLoader(test_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=2, collate_fn=collate_fn)
+    if args.quick:
+        for dataset, count in ((train_ds, 20), (val_ds, 10), (test_ds, 10)):
+            dataset.imgs = dataset.imgs[:count]
+    loader_args = dict(batch_size=args.batch, num_workers=args.workers, collate_fn=collate_fn)
+    train_loader = DataLoader(train_ds, shuffle=True, **loader_args)
+    val_loader = DataLoader(val_ds, **loader_args)
+    test_loader = DataLoader(test_ds, **loader_args)
 
     model = build_model().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=1e-4)
 
-    for epoch in range(1, EPOCHS + 1):
+    best_map = -1.0
+    for epoch in range(1, epochs + 1):
         model.train()
         total_loss = 0.0
-        for imgs, targets in tqdm(train_loader, desc=f"Epoch {epoch}/{EPOCHS}"):
+        for imgs, targets in tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}"):
             imgs = [img.to(device) for img in imgs]
             targets = [{k: v.to(device) for k, v in t.items()} for t in targets]
 
@@ -129,9 +153,14 @@ def main():
             optimizer.step()
             total_loss += loss.item()
 
-        print(f"Epoch {epoch} Loss: {total_loss / len(train_loader):.4f}")
+        # Keep the epoch that does best on the validation split; the test split is only used once
+        val_map = float(evaluate(model, val_loader, device)["map"])
+        print(f"Epoch {epoch} Loss: {total_loss / len(train_loader):.4f} | val mAP@0.5:0.95: {val_map:.4f}")
+        if val_map > best_map:
+            best_map = val_map
+            torch.save(model.state_dict(), OUT_WEIGHTS)
 
-    torch.save(model.state_dict(), OUT_WEIGHTS)
+    model.load_state_dict(torch.load(OUT_WEIGHTS, map_location=device))
     res = evaluate(model, test_loader, device)
     fps = measure_fps(model, test_ds, device)
 
@@ -140,6 +169,9 @@ def main():
         "mAP@0.5": round(float(res["map_50"]), 4),
         "mAP@0.5:0.95": round(float(res["map"]), 4),
         "FPS": round(fps, 2),
+        "Epochs": epochs,
+        "Train images": len(train_ds),
+        "Test images": len(test_ds),
         "Weights": str(OUT_WEIGHTS),
     }])
     print("\n=== Faster R-CNN Benchmark Results ===")

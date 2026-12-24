@@ -1,3 +1,5 @@
+"""Merges D-Fire and FLAME into one YOLO dataset. Run from backend/: python training/prepare_dataset.py"""
+
 import re
 import shutil
 from pathlib import Path

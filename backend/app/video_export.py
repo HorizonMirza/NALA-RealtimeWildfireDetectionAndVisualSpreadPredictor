@@ -32,6 +32,35 @@ def _draw_dashed_line(img, p1, p2, color, thickness=2, dash_len=8, gap_len=5):
         pos += dash_len + gap_len
 
 
+PILL_FONT_SCALE = 0.45
+PILL_PAD_X, PILL_PAD_Y = 7, 5
+
+
+def _spread_pill_size(text: str):
+    (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, PILL_FONT_SCALE, 1)
+    return text_w + PILL_PAD_X * 2, text_h + PILL_PAD_Y * 2
+
+
+def _draw_spread_pill(frame, text: str, x: float, y: float, frame_w: int, frame_h: int):
+    """Yellow direction tag, kept inside the frame."""
+    yellow_bgr, ink_bgr = (21, 204, 250), (17, 17, 17)
+    tag_w, tag_h = _spread_pill_size(text)
+    tx = int(max(8, min(frame_w - tag_w - 8, x)))
+    ty = int(max(8, min(frame_h - tag_h - 8, y)))
+    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), yellow_bgr, -1)
+    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), ink_bgr, 2)
+    cv2.putText(
+        frame,
+        text,
+        (tx + PILL_PAD_X, ty + tag_h - PILL_PAD_Y),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        PILL_FONT_SCALE,
+        ink_bgr,
+        1,
+        cv2.LINE_AA,
+    )
+
+
 def _draw_bx3_spread_vector(
     frame,
     start_x: float,
@@ -103,21 +132,18 @@ def _draw_bx3_spread_vector(
     cv2.polylines(frame, [head_pts], True, ink_bgr, 2, cv2.LINE_AA)
 
     # 4. Yellow spread pill tag past the arrow tip (matching website SPREAD -> DIR (XX KM/H))
-    spread_txt = f"SPREAD -> {direction_label} ({speed_kmh} KM/H)"
-    font_scale = 0.45
-    (tw, th), _ = cv2.getTextSize(spread_txt, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
-    pad_x, pad_y = 7, 5
-    tag_w = tw + pad_x * 2
-    tag_h = th + pad_y * 2
+    text = f"SPREAD -> {direction_label} ({speed_kmh} KM/H)"
+    tag_w, tag_h = _spread_pill_size(text)
     # Far enough along the arrow that the pill clears the arrowhead at every angle
     clearance = 10.0 + abs(math.cos(rad)) * tag_w / 2 + abs(math.sin(rad)) * tag_h / 2
-    ox = math.cos(rad) * clearance
-    oy = math.sin(rad) * clearance
-    tx = int(max(8, min(frame_w - tag_w - 8, tip_x + ox - tag_w / 2)))
-    ty = int(max(8, min(frame_h - tag_h - 8, tip_y + oy - tag_h / 2)))
-    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), yellow_bgr, -1)
-    cv2.rectangle(frame, (tx, ty), (tx + tag_w, ty + tag_h), ink_bgr, 2)
-    cv2.putText(frame, spread_txt, (tx + pad_x, ty + tag_h - pad_y), cv2.FONT_HERSHEY_SIMPLEX, font_scale, ink_bgr, 1, cv2.LINE_AA)
+    _draw_spread_pill(
+        frame,
+        text,
+        tip_x + math.cos(rad) * clearance - tag_w / 2,
+        tip_y + math.sin(rad) * clearance - tag_h / 2,
+        frame_w,
+        frame_h,
+    )
 
 
 def render_annotated_video(
@@ -208,6 +234,9 @@ def render_annotated_video(
                         direction_label(spread["degrees"]),
                         spread["speedKmh"],
                     )
+                elif is_fire:
+                    # Every fire keeps its direction tag; "?" means that no movement was measured yet
+                    _draw_spread_pill(frame, "SPREAD -> ?", x1, y2 + 8, w, h)
 
             writer.write(frame)
             frame_count += 1

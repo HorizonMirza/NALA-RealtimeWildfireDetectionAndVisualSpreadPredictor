@@ -205,6 +205,14 @@ function drawComicDetections(
       const baseReach = minDim * (0.14 + (det.spread.speedKmh / 45) * 0.12);
       const arrowLen = Math.min(minDim * 0.28, baseReach * windowFactor);
       drawSpreadVector(ctx, x + w / 2, y + h / 2, rad, arrowLen, width, height, det.spread, t);
+    } else if (isFire) {
+      // Every fire keeps its direction tag; "?" means that no movement has been measured yet
+      const tag = `${t.spreadLabel} → ?`;
+      ctx.font = '700 10.5px "JetBrains Mono", monospace';
+      const tagW = ctx.measureText(tag).width + 14;
+      const tagX = Math.max(8, Math.min(width - tagW - 8, x));
+      const tagY = Math.max(8, Math.min(height - 28, y + h + 6));
+      drawPillTag(ctx, tagX, tagY, tag, '#FACC15', '#111111', tagW, false);
     }
   }
 }

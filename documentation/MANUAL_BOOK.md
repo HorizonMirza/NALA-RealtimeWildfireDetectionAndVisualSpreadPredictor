@@ -127,7 +127,7 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 > Contoh: `Nala - 10.30 - 9 December 2026.mp4`
 
 1. **`SAVE RESULT`** (`SIMPAN HASIL`):
-   - **Jika media berupa Foto:** Langsung mengunduh gambar resolusi tinggi (`.png`) lengkap dengan kotak deteksi. Foto tidak memiliki panah sebaran karena arah sebaran dihitung dari pergerakan antar-frame.
+   - **Jika media berupa Foto:** Langsung mengunduh gambar resolusi tinggi (`.png`) lengkap dengan kotak deteksi. Pada foto, arah sebaran selalu tertulis `?` karena arah dihitung dari pergerakan antar-frame.
    - **Jika media berupa Video:** Server memproses **100% seluruh durasi video** yang diunggah dengan **YOLO26s + Farneback Optical Flow + kerucut dan label prediksi sebaran**, lalu mengunduh file `.mp4` utuh.
 2. **`EXPORT RESULT`** (`EKSPOR HASIL`) / Tombol **`XLS`** di Tabel Log:
    - Mengunduh catatan deteksi yang tampil di tabel ke file `.xls` berisi kolom `timestamp_sec`, `frame_id`, `track_id`, `class_name`, `timestamp`, `confidence`, dan `message` yang dapat langsung dibuka di **Microsoft Excel** atau **Google Sheets**.
@@ -138,7 +138,7 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 
 - **Kotak Merah (`FIRE` / `API`):** Menunjukkan titik api aktif disertai nomor ID pelacakan dan persentase keyakinan (contoh: `ID:01 API [88%]`).
 - **Kotak Kuning (`SMOKE` / `ASAP`):** Menunjukkan kepulan asap yang juga digunakan sebagai area pembacaan arah angin oleh *Farneback Optical Flow*.
-- **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatannya (`KM/H`).
+- **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatannya (`KM/H`). Setiap api selalu punya tanda arah. Tulisan `SEBARAN → ?` berarti belum ada gerakan yang terbaca.
 - **Angka `KM/H`:** Perkiraan relatif dari gerakan piksel, bukan hasil alat ukur angin. Gunakan untuk membandingkan cepat atau lambat, bukan sebagai kecepatan sebenarnya.
 - **Gerakan Kamera:** Gerakan drone ikut terbaca sebagai angin. Untuk melihat arah asap yang sebenarnya, tahan drone diam di udara.
 - **Arah Menurut Layar:** `ATAS`, `KANAN ATAS`, `KANAN`, dan seterusnya.

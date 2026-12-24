@@ -15,7 +15,7 @@
    - `START CAMERA` in live mode; `SAVE RESULT` and `EXPORT RESULT` in offline mode.
 3. **Viewport (center column):**
    - Fire (`#D93829`) and smoke (`#FACC15`) boxes drawn on a Canvas 2D overlay, and a spread direction on every fire: a cone and arrow, or `?` while no movement has been measured.
-   - Directions are relative to the screen (UP, UP-RIGHT, ...).
+   - Directions are compass points with the top of the picture as north.
    - A comic banner explains problems: camera access, failed uploads or exports, lost connection, busy server.
 4. **Telemetry (right column):** FPS and active detections (live) or total logged events (offline), expanding hotspots, inferred wind, and the event log.
 5. **Export:** annotated `.png` and `.mp4`, and an `.xls` event log.

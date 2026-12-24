@@ -61,7 +61,7 @@ Open <http://localhost:5173>. Tests and production setup are described in [DEPLO
 
 - On the D-Fire test set (4,306 images), the deployed YOLO26s weights reach mAP@0.5 = 0.75, precision 0.79, and recall 0.69, so some fires and smoke are missed. See [EVALUATION.md](documentation/EVALUATION.md).
 - Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
-- Directions are relative to the screen, not compass points. Camera movement counts as wind, so a moving drone changes the wind reading.
+- Compass points take the top of the picture as north, which is only true when the camera faces north. Camera movement counts as wind, so a moving drone changes the wind reading.
 
 NALA is a decision aid, not a replacement for official fire warnings.
 

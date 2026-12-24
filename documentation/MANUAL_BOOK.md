@@ -59,7 +59,7 @@ Terdapat 4 kontrol utama di bilah merah bagian atas:
 | **Logo Maskot Drone NALA** | Pojok Kiri | Kembali ke halaman Cover (`/welcome`) sekaligus menghentikan kamera & musik. |
 | **Tombol Musik (`🔇` / `🔊`)** | Pojok Kanan (1) | Menyalakan atau mematikan musik latar (*default*: mati). Tidak mengeluarkan efek bunyi klik. |
 | **Tombol Tema (`🌙` / `☀️`)** | Pojok Kanan (2) | Mengganti tema **Mode Terang** (*Light Mode*) dan **Mode Gelap** (*Dark Mode*). |
-| **Tombol Bahasa (`EN` / `ID`)** | Pojok Kanan (3) | Mengganti bahasa seluruh aplikasi antara **Bahasa Inggris** dan **Bahasa Indonesia**, termasuk label deteksi dan arah pada layar. |
+| **Tombol Bahasa (`EN` / `ID`)** | Pojok Kanan (3) | Mengganti bahasa seluruh aplikasi antara **Bahasa Inggris** dan **Bahasa Indonesia**, termasuk label deteksi pada layar & arah mata angin. |
 
 ### 3.3 Tata Letak Dashboard (`/app`)
 Dashboard dibagi menjadi 3 kolom utama (otomatis menyesuaikan tumpukan 1 kolom di HP dan 2 kolom di Tablet):
@@ -141,7 +141,10 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 - **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatannya (`KM/H`). Setiap api selalu punya tanda arah. Tulisan `SEBARAN → ?` berarti belum ada gerakan yang terbaca.
 - **Angka `KM/H`:** Perkiraan relatif dari gerakan piksel, bukan hasil alat ukur angin. Gunakan untuk membandingkan cepat atau lambat, bukan sebagai kecepatan sebenarnya.
 - **Gerakan Kamera:** Gerakan drone ikut terbaca sebagai angin. Untuk melihat arah asap yang sebenarnya, tahan drone diam di udara.
-- **Arah Menurut Layar:** `ATAS`, `KANAN ATAS`, `KANAN`, dan seterusnya.
+- **Arah Mata Angin:**
+  - Inggris: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`
+  - Indonesia: `U` (Utara), `TL` (Timur Laut), `T` (Timur), `TG` (Tenggara), `S` (Selatan), `BD` (Barat Daya), `B` (Barat), `BL` (Barat Laut)
+  - Bagian atas gambar dianggap utara. Arahnya sesuai utara sebenarnya hanya jika kamera menghadap utara.
 - **Label Tingkat Risiko:** `LOW` (`RENDAH`), `MODERATE` (`SEDANG`), `HIGH` (`TINGGI`), dan `EXTREME` (`EKSTREM`).
 
 ---

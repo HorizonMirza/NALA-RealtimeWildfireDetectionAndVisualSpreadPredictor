@@ -93,5 +93,5 @@ def test_vector_angles_are_clockwise_from_the_top_of_the_frame():
     assert vector_to_wind(None)["known"] is False
 
 
-def test_direction_labels_follow_the_screen():
-    assert [direction_label(d) for d in (0, 90, 180, 225, 359)] == ["UP", "RIGHT", "DOWN", "DOWN-LEFT", "UP"]
+def test_direction_labels_use_the_top_of_the_picture_as_north():
+    assert [direction_label(d) for d in (0, 90, 180, 225, 359)] == ["N", "E", "S", "SW", "N"]

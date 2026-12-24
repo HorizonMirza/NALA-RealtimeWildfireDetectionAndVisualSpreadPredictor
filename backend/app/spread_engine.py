@@ -25,12 +25,12 @@ ANALYSIS_WIDTH = 640  # Wider frames are scaled down, so speeds do not depend on
 Vector = Tuple[float, float]
 Box = Tuple[float, float, float, float]
 
-SCREEN_LABELS = ("UP", "UP-RIGHT", "RIGHT", "DOWN-RIGHT", "DOWN", "DOWN-LEFT", "LEFT", "UP-LEFT")
+COMPASS_LABELS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 
 def direction_label(degrees: float) -> str:
-    """Where an angle points on screen."""
-    return SCREEN_LABELS[int((degrees % 360.0) / 45.0 + 0.5) % 8]
+    """Compass point for an angle, with the top of the picture as north."""
+    return COMPASS_LABELS[int((degrees % 360.0) / 45.0 + 0.5) % 8]
 
 
 def classify_wind_strength(mag: float) -> str:

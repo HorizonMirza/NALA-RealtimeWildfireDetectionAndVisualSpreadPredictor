@@ -83,16 +83,7 @@ export const TRANSLATIONS = {
       busy: 'The server is full. Detection starts when a slot is free.',
       failing: 'The server cannot analyse these frames right now. Still trying...',
     },
-    screenDirMap: {
-      up: 'UP',
-      upRight: 'UP-RIGHT',
-      right: 'RIGHT',
-      downRight: 'DOWN-RIGHT',
-      down: 'DOWN',
-      downLeft: 'DOWN-LEFT',
-      left: 'LEFT',
-      upLeft: 'UP-LEFT',
-    },
+    dirMap: { N: 'N', NE: 'NE', E: 'E', SE: 'SE', S: 'S', SW: 'SW', W: 'W', NW: 'NW' },
   },
   id: {
     subtitle: 'DETEKSI KEBAKARAN HUTAN REALTIME & PREDIKTOR SEBARAN VISUAL',
@@ -176,16 +167,7 @@ export const TRANSLATIONS = {
       busy: 'Server penuh. Deteksi dimulai saat ada tempat kosong.',
       failing: 'Server belum bisa menganalisis gambar ini. Masih mencoba...',
     },
-    screenDirMap: {
-      up: 'ATAS',
-      upRight: 'KANAN ATAS',
-      right: 'KANAN',
-      downRight: 'KANAN BAWAH',
-      down: 'BAWAH',
-      downLeft: 'KIRI BAWAH',
-      left: 'KIRI',
-      upLeft: 'KIRI ATAS',
-    },
+    dirMap: { N: 'U', NE: 'TL', E: 'T', SE: 'TG', S: 'S', SW: 'BD', W: 'B', NW: 'BL' },
   },
 } as const;
 

@@ -5,11 +5,11 @@ import { directionText } from './direction';
 const { en, id } = TRANSLATIONS;
 
 describe('directionText', () => {
-  it('names where an angle points on screen', () => {
-    expect(directionText(0, en)).toBe('UP');
-    expect(directionText(90, en)).toBe('RIGHT');
-    expect(directionText(359, en)).toBe('UP');
-    expect(directionText(-90, en)).toBe('LEFT');
-    expect(directionText(225, id)).toBe('KIRI BAWAH');
+  it('names compass points with the top of the picture as north', () => {
+    expect(directionText(0, en)).toBe('N');
+    expect(directionText(90, en)).toBe('E');
+    expect(directionText(359, en)).toBe('N');
+    expect(directionText(-90, en)).toBe('W');
+    expect(directionText(225, id)).toBe('BD');
   });
 });

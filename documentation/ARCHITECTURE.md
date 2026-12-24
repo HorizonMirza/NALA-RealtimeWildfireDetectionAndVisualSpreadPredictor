@@ -26,13 +26,13 @@ flowchart LR
 ## 3. Frontend Module Boundaries
 - `src/services/nalaApi.ts`: Single source of truth for Mock Simulation Mode and live FastAPI/WebSocket calls.
 - `src/components/slots/`: Isolated extension point (`DetectionParametersSlot`) for the detection and spread parameters.
-- `src/utils/direction.ts`: Turns picture angles into screen directions (UP, UP-RIGHT, ...).
+- `src/utils/direction.ts`: Turns picture angles into compass points, with the top of the picture as north.
 - `src/components/StatusBanner.tsx`: Shows connection problems and errors over the viewport.
 - `src/components/DroneViewport.tsx`: Renders media + DPR-aware Canvas 2D bounding boxes and handles PNG export (and WebM export in mock mode).
 
 ## 4. Backend Integration Points
 - **Modules:** `main.py` (API), `spread_engine.py` (tracking, wind and spread), `spread_tracker.py` (YOLO adapter and command line), `video_export.py` (annotated MP4), `limits.py` (rate limits).
-- **Angles:** `degrees` are clockwise from the top of the picture. They are shown as screen directions, because NALA does not know which way the camera faces.
+- **Angles:** `degrees` are clockwise from the top of the picture. They are shown as compass points with the top of the picture as north, because NALA does not know which way the camera faces.
 - **Limits:** Uploads and exports are limited per client and minute (`429`), the export queue is bounded (`503`), and live sessions are capped (`{"error", "code": "busy"}`, then close code 1013). See `backend/.env.example`.
 - **REST Endpoints:** `GET /health`, `POST /api/detect/upload`, `POST /api/export/annotated-video/start`, `GET /api/export/log/{resultId}`, `GET /api/export/video/{resultId}`.
 - **WebSocket:** `WS /ws/frame` receives base64 JPEG frames plus slider parameters and replies with `TelemetrySnapshot` JSON.

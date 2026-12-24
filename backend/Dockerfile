@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install CPU PyTorch first for a smaller, faster image build, then backend requirements
 COPY requirements.txt requirements-api.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir torch==2.16.0 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy backend source code

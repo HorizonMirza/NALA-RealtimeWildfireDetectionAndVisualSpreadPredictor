@@ -59,7 +59,7 @@ Open <http://localhost:5173>. Tests and production setup are described in [DEPLO
 
 ## Accuracy and Limits
 
-- No test results are published for the deployed weights yet. [EVALUATION.md](documentation/EVALUATION.md) explains how to measure them.
+- On the validation split, the deployed YOLO26s weights reach mAP@0.5 = 0.62, precision 0.71, and recall 0.58, so some fires and smoke are missed. Test results are not measured yet; see [EVALUATION.md](documentation/EVALUATION.md).
 - Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
 - Directions are relative to the screen unless you enter the camera heading.
 

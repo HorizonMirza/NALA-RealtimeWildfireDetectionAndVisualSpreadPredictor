@@ -28,4 +28,4 @@
 - Camera movement is removed using the background. This is unreliable when the background has no texture or smoke fills the picture.
 - `Total Logged Events` counts detections per analysed frame, not separate fires.
 - The API is public. Rate limits protect it, but there are no user accounts.
-- Test metrics for the deployed weights are not published yet. See [`EVALUATION.md`](./EVALUATION.md).
+- The deployed weights reach mAP@0.5 = 0.62 and recall 0.58 on the validation split. Test results are not measured yet. See [`EVALUATION.md`](./EVALUATION.md).

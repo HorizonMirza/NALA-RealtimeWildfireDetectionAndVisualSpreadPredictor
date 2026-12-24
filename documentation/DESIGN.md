@@ -32,4 +32,3 @@
 - **Press-Down Action Button (`.comic-shadow`):**
   Translates `(3px, 3px)` on `:active` while reducing shadow offset to `1px 1px 0px #111111`.
 - **Halftone Overlays:** `.halftone-bg`, `.halftone-red`, `.halftone-yellow`.
-- **Stitch Reference:** See [`stitch_reference.html`](./stitch_reference.html) for the original Google Stitch export.

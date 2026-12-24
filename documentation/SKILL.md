@@ -12,5 +12,5 @@ This document defines reusable domain procedures for developers and AI assistant
 - Always handle `devicePixelRatio` scaling when resizing `<canvas>` inside `DroneViewport.tsx`.
 
 ## 3. Telemetry & API Contract Skill
-- Keep `frontend/src/types/nala.ts` synchronized with `backend/app/main.py` Pydantic models and `database/schema.sql`.
+- Keep `frontend/src/types/nala.ts` synchronized with the Pydantic models and `/ws/frame` payload in `backend/app/main.py`.
 - Never hardcode backend URLs inside UI components; route all HTTP/WS calls through `frontend/src/services/nalaApi.ts`.

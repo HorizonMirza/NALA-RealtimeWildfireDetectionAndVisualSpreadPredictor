@@ -43,7 +43,7 @@
 
 | Layer | Tools |
 |---|---|
-| **Frontend** | React 18, Vite 6, TypeScript, Tailwind CSS 3, Canvas 2D |
+| **Frontend** | React 19, Vite 6, TypeScript, Tailwind CSS 3, Canvas 2D |
 | **AI & Vision** | PyTorch (CPU), Ultralytics YOLO26s, OpenCV (Optical Flow), NumPy |
 | **Backend API** | FastAPI, Uvicorn, WebSockets, Pydantic |
 | **Motion & Audio** | Pure CSS Comic Transitions & Web Audio API Pop SFX |

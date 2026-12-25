@@ -28,7 +28,7 @@
 
 ### Teknologi Inti
 - **Deteksi Objek:** Model **YOLO26s** (`yolo26s_best.pt`) yang dilatih khusus untuk kelas `fire` dan `smoke`.
-- **Estimasi Angin & Prediksi Sebaran:** Algoritma **Farneback Optical Flow** (OpenCV) yang membaca pergerakan asap antar-frame lalu menggabungkannya dengan laju pertumbuhan titik api (*fire momentum*) menggunakan bobot parameter $\alpha$.
+- **Estimasi Angin & Prediksi Sebaran:** Algoritma **Farneback Optical Flow** (OpenCV) yang membaca pergerakan asap antar-frame untuk memperkirakan arah dan kecepatan angin. Arah sebaran api mengikuti arah angin tersebut.
 - **Antarmuka:** Web dashboard bergaya **Pop-Art Comic** yang responsif di Desktop, Tablet, dan Smartphone, mendukung dwibahasa (**Indonesia / Inggris**) serta **Mode Terang / Gelap**.
 
 ---
@@ -104,8 +104,8 @@ Panel **SETTINGS** (`PENGATURAN`) memiliki 4 slider untuk menyesuaikan perilaku 
 | :--- | :---: | :---: | :--- |
 | **Confidence** (`Ambang Keyakinan`) | `0.05 – 0.95` | **`0.25`** | Batas minimal tingkat keyakinan model. Makin kecil makin sensitif (mendeteksi asap tipis), makin besar makin ketat (mengurangi *false alarm*). |
 | **IoU Threshold** (`Ambang IoU`) | `0.10 – 0.95` | **`0.45`** | Mengatur penyaringan kotak deteksi yang bertumpuk (*Non-Maximum Suppression*). |
-| **Spread Window** (`Jendela Sebaran`) | `5F – 120F` | **`30F`** | Jumlah frame histori yang dipakai untuk menghitung laju perluasan titik api (`30F` ≈ 1 detik pada video 30 FPS). |
-| **Wind Weight ($\alpha$)** (`Bobot Angin`) | `0.00 – 1.00` | **`0.70`** | Bobot perbandingan antara arah angin asap (*Optical Flow*) dan pergeseran kotak api. Nilai `0.70` memberi bobot 70% pada arah angin asap. |
+| **Spread Window** (`Jendela Sebaran`) | `5F – 120F` | **`30F`** | Jumlah frame histori yang dipakai untuk menghitung laju perluasan titik api (`30F` ≈ 1 detik pada video 30 FPS). Makin besar nilainya, panah sebaran juga makin panjang. |
+| **Wind Weight ($\alpha$)** (`Bobot Angin`) | `0.00 – 1.00` | **`0.70`** | Mengatur panjang panah sebaran: makin besar nilainya, makin panjang panahnya. Arah panah tidak berubah karena selalu mengikuti arah angin dari pergerakan asap (*Optical Flow*). |
 
 ### Tombol `↺ RESET DEFAULT` (`ATUR ULANG`)
 Klik tombol **`↺ RESET DEFAULT`** di bawah slider keempat untuk langsung mengembalikan semua parameter ke nilai default optimal (`0.25 / 0.45 / 30F / 0.70`).
@@ -137,7 +137,7 @@ Pada mode **Offline Upload**, tersedia dua tombol ekspor di bagian bawah panel k
 
 - **Kotak Merah (`FIRE` / `API`):** Menunjukkan titik api aktif disertai nomor ID pelacakan dan persentase keyakinan (contoh: `ID:01 API [88%]`).
 - **Kotak Kuning (`SMOKE` / `ASAP`):** Menunjukkan kepulan asap yang juga digunakan sebagai area pembacaan arah angin oleh *Farneback Optical Flow*.
-- **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatan angin (`KM/H`).
+- **Panah & Kerucut Kuning (`SPREAD → ...` / `SEBARAN → ...`):** Menunjukkan arah prediksi perambatan api beserta estimasi kecepatan angin (`KM/H`). Arahnya mengikuti arah angin dari pergerakan asap. Jika angin belum terbaca, misalnya pada foto, panah menunjuk ke utara dengan `0 KM/H`.
 - **Arah Mata Angin:**
   - Inggris: `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`
   - Indonesia: `U` (Utara), `TL` (Timur Laut), `T` (Timur), `TG` (Tenggara), `S` (Selatan), `BD` (Barat Daya), `B` (Barat), `BL` (Barat Laut)

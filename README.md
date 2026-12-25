@@ -50,7 +50,6 @@ YOLO26s on the D-Fire test set (4,306 images):
 
 ```text
 NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
-├── .github/workflows/ci.yml             # Tests & builds on every push
 ├── backend/                             # FastAPI + YOLO26s AI inference server
 │   ├── app/
 │   │   ├── main.py                      # REST & WebSocket (/ws/frame) API

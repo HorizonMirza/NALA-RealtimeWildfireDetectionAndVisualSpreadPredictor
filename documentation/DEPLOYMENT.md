@@ -1,14 +1,12 @@
 # DEPLOYMENT.md — NALA Local & Production Deployment Guide
 
 ## 1. Production
-Every push to `main` deploys both parts and runs the [CI checks](../.github/workflows/ci.yml).
+Every push to `main` deploys both parts. Run the [tests](#3-tests) before pushing.
 
 | Part | Platform | Built from | Address |
 |---|---|---|---|
 | Website | Vercel | `frontend/` | [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app) |
 | API | Railway | `backend/Dockerfile` | [Health check](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health) |
-
-Deploys do not wait for CI by default. To hold the API deploy until the checks pass, turn on **Wait for CI** in the Railway service settings.
 
 ### Settings
 | Platform | Setting | Value |

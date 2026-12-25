@@ -4,7 +4,6 @@
 
 ```
 NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
-├── .github/         # CI workflow: tests & builds on every push
 ├── frontend/        # React 19 + Vite + TypeScript + Tailwind CSS (Pop-Art Dashboard)
 ├── backend/         # FastAPI + WebSocket + ML Inference Engine (models/ weights slot)
 ├── documentation/   # Manual Book (PDF), PRD, ARCHITECTURE, DESIGN, DEPLOYMENT, EVALUATION

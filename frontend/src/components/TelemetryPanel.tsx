@@ -12,7 +12,7 @@ interface TelemetryPanelProps {
   wind: WindVector;
   isStreaming: boolean;
   logs: TelemetryLogEvent[];
-  onExportCsv: () => void;
+  onExportXls: () => void;
   className?: string;
 }
 
@@ -26,7 +26,7 @@ export function TelemetryPanel({
   wind,
   isStreaming,
   logs,
-  onExportCsv,
+  onExportXls,
   className = '',
 }: TelemetryPanelProps) {
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
@@ -139,8 +139,8 @@ export function TelemetryPanel({
           </h3>
           <button
             type="button"
-            onClick={onExportCsv}
-            title={t.exportCsvTooltip}
+            onClick={onExportXls}
+            title={t.exportXlsTooltip}
             className="bg-[#FFFFFF] text-[#111111] border-2 border-[#111111] px-2 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer hover:bg-pop-blue hover:text-on-pop-blue transition-colors duration-snap"
           >
             XLS

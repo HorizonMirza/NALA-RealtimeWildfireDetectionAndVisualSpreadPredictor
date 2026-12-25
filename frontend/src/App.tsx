@@ -11,7 +11,7 @@ import {
   INITIAL_DETECTIONS,
   INITIAL_LOGS,
   INITIAL_WIND,
-  downloadTelemetryLogCsv,
+  downloadTelemetryLogXls,
   exportBackendAnnotatedVideo,
   fetchBackendTrackedVideo,
   formatNalaFilename,
@@ -470,7 +470,7 @@ export function App() {
 
   const handleDownloadLog = useCallback(async () => {
     try {
-      await downloadTelemetryLogCsv(logs);
+      await downloadTelemetryLogXls(logs);
     } catch (err) {
       console.error(err);
     }
@@ -567,7 +567,7 @@ export function App() {
           wind={wind}
           isStreaming={feedMode === 'live' ? isPatrolling : uploadedMedia !== null}
           logs={feedMode === 'offline' && !uploadedMedia ? [] : logs}
-          onExportCsv={handleDownloadLog}
+          onExportXls={handleDownloadLog}
           className="order-3"
         />
       </main>

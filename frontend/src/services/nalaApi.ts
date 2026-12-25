@@ -430,7 +430,7 @@ function escapeHtml(val: string): string {
  * Exports Telemetry Event Log as a formatted Pop-Art Excel table (.xls, EX2 style)
  * that opens cleanly in Microsoft Excel, LibreOffice Calc, and Google Sheets.
  */
-export async function downloadTelemetryLogCsv(logs: TelemetryLogEvent[]): Promise<void> {
+export async function downloadTelemetryLogXls(logs: TelemetryLogEvent[]): Promise<void> {
   const filename = formatNalaFilename('xls');
   const exportedAt = new Date().toLocaleString();
   const fireCount = logs.filter((l) => l.severity === 'fire').length;

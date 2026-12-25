@@ -59,7 +59,6 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   │   ├── detection.py                 # Class names, wind values & IoU tracker
 │   │   ├── spread_tracker.py            # Optical Flow wind, video tracking & command-line tool
 │   │   └── video_export.py              # Annotated MP4 rendering
-│   ├── models/                          # Trained weights folder (auto-downloaded on deploy)
 │   ├── tests/                           # Pytest suite (model stubbed)
 │   ├── training/                        # Dataset prep, training & evaluation scripts
 │   ├── .env.example                     # Server settings template
@@ -83,17 +82,13 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 │   ├── tsconfig*.json                   # TypeScript settings
 │   └── vercel.json                      # SPA rewrite rules for Vercel
 ├── documentation/                       # Project docs & visual guides
-│   ├── Manual Book - NALA.pdf           # Official 16-page Vintage Comic Manual Book (ID)
-│   ├── MANUAL_BOOK.md                   # Markdown version of the User Manual Book
-│   ├── screenshots/                     # HD Retina previews (welcome, 404, live, offline)
-│   ├── README.md                        # Documentation index
+│   ├── Manual Book - NALA.pdf           # User manual, 16 pages (Bahasa Indonesia)
+│   ├── screenshots/                     # Images shown in this README
 │   ├── ARCHITECTURE.md                  # System architecture & API contracts
 │   ├── DEPLOYMENT.md                    # Local & cloud deployment guide
 │   ├── EVALUATION.md                    # Training & accuracy measurement
 │   ├── DESIGN.md                        # Comic Pop-Art design system
-│   ├── PRD.md                           # Product requirements & scope
-│   ├── SKILL.md                         # Frontend & canvas conventions
-│   └── WORKFLOW.md                      # Development & model integration phases
+│   └── PRD.md                           # Product requirements & scope
 ├── AGENTS.md                            # Repository engineering guardrails
 ├── LICENSE                              # Copyright & terms of use
 └── README.md                            # Project overview

@@ -7,7 +7,7 @@ NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/
 ├── .github/         # CI workflow: tests & builds on every push
 ├── frontend/        # React 19 + Vite + TypeScript + Tailwind CSS (Pop-Art Dashboard)
 ├── backend/         # FastAPI + WebSocket + ML Inference Engine (models/ weights slot)
-├── documentation/   # PRD, DESIGN, ARCHITECTURE, WORKFLOW, SKILL, DEPLOYMENT, EVALUATION
+├── documentation/   # Manual Book (PDF), PRD, ARCHITECTURE, DESIGN, DEPLOYMENT, EVALUATION
 ├── README.md        # Project overview & results
 ├── LICENSE          # Copyright & terms of use
 └── AGENTS.md        # Guidelines for AI coding agents working in this repo
@@ -26,7 +26,8 @@ flowchart LR
 ```
 
 ## 3. Frontend Module Boundaries
-- `src/services/nalaApi.ts`: Single source of truth for Mock Simulation Mode and live FastAPI/WebSocket calls.
+- `src/services/nalaApi.ts`: Single source of truth for Mock Simulation Mode and live FastAPI/WebSocket calls. Components never contain backend URLs.
+- `src/types/nala.ts`: Must match the Pydantic models and `/ws/frame` payload in `backend/app/main.py`, and the wind values in `backend/app/detection.py`.
 - `src/components/slots/`: Isolated extension point (`DetectionParametersSlot`) for the detection and spread parameters.
 - `src/components/DroneViewport.tsx`: Renders media + DPR-aware Canvas 2D bounding boxes and handles PNG export (and WebM export in mock mode).
 

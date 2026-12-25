@@ -29,6 +29,8 @@ python training/prepare_dataset.py
 ## 3. Measure the deployed weights
 ```bash
 cd backend
+mkdir -p models
+curl -L -o models/yolo26s_best.pt https://huggingface.co/nvalliant/wildfire-detection-weights/resolve/main/yolo26s_best.pt
 python training/evaluate.py --weights models/yolo26s_best.pt
 ```
 This writes `outputs/evaluation.md` with mAP@0.5, mAP@0.5:0.95, precision, recall, F1, per-class results, FPS, and the device used. Copy the tables into section 5.

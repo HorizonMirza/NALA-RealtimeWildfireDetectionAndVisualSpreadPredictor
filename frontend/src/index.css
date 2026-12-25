@@ -43,18 +43,6 @@
   background-size: 10px 10px;
 }
 
-.halftone-red {
-  background-color: #D93829;
-  background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1.5px, transparent 1.5px);
-  background-size: 9px 9px;
-}
-
-.halftone-yellow {
-  background-color: #FACC15;
-  background-image: radial-gradient(rgba(17, 17, 17, 0.12) 1.4px, transparent 1.4px);
-  background-size: 8px 8px;
-}
-
 /* Signature Comic Ink Panels & Hard Offset Shadows */
 .comic-panel {
   border: 3px solid #111111;
@@ -101,39 +89,6 @@
 
 .comic-text-outline {
   text-shadow: 2px 2px 0px #111111;
-}
-
-/* Comic Speech Bubble */
-@layer components {
-  .speech-bubble {
-    border: 3px solid #111111;
-    box-shadow: 4px 4px 0px #111111;
-  }
-}
-
-.speech-bubble::after {
-  content: '';
-  position: absolute;
-  bottom: -14px;
-  left: 22px;
-  width: 0;
-  height: 0;
-  border-left: 10px solid transparent;
-  border-right: 4px solid transparent;
-  border-top: 14px solid #111111;
-}
-
-.speech-bubble::before {
-  content: '';
-  position: absolute;
-  bottom: -9px;
-  left: 24px;
-  width: 0;
-  height: 0;
-  border-left: 7px solid transparent;
-  border-right: 3px solid transparent;
-  border-top: 10px solid #FFFFFF;
-  z-index: 1;
 }
 
 /* Comic Scrollbar for Telemetry Log */
@@ -207,8 +162,6 @@ html.dark .text-ink-black {
 /* Keep crisp dark ink text on yellow pop-art surfaces */
 html.dark .bg-pop-yellow,
 html.dark .bg-pop-yellow *,
-html.dark .halftone-yellow,
-html.dark .halftone-yellow *,
 html.dark .text-on-pop-yellow {
   color: #111111;
 }

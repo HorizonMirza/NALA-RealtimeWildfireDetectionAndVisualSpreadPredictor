@@ -5,7 +5,7 @@ Read this file before making changes to the **NALA** repository.
 ## 1. Repository Layout
 - `frontend/`: React 19 + Vite + TypeScript + Tailwind CSS dashboard.
 - `backend/`: FastAPI + WebSocket inference server (`backend/app/main.py`, weights in `backend/models/`, tests in `backend/tests/`, training scripts in `backend/training/`).
-- `documentation/`: Authoritative project specs (`PRD.md`, `DESIGN.md`, `ARCHITECTURE.md`, `WORKFLOW.md`, `SKILL.md`, `DEPLOYMENT.md`, `EVALUATION.md`).
+- `documentation/`: Authoritative project specs (`PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `DEPLOYMENT.md`, `EVALUATION.md`) and the user manual (PDF).
 
 ## 2. Design & Engineering Rules
 1. **Strict Pop-Art Comic Aesthetic (`documentation/DESIGN.md`):**

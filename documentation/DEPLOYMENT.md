@@ -60,6 +60,9 @@ npm run dev
 ```
 Open <http://localhost:5173>.
 
+### Use another model
+The weights are not stored in this repository. To use your own, put the file in `backend/models/` and set `MODEL_WEIGHTS_PATH` in `backend/.env`, for example `models/best.pt`. The model needs the classes `fire` and `smoke`.
+
 ## 3. Tests
 ```bash
 cd frontend && npm test && npm run build

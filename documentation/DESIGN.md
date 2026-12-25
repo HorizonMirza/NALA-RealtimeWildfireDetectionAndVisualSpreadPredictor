@@ -31,4 +31,10 @@
   ```
 - **Press-Down Action Button (`.comic-shadow`):**
   Translates `(3px, 3px)` on `:active` while reducing shadow offset to `1px 1px 0px #111111`.
-- **Halftone Overlays:** `.halftone-bg`, `.halftone-red`, `.halftone-yellow`.
+- **Halftone Overlay:** `.halftone-bg`.
+
+## 5. Rules
+- Take colors, spacing, and font sizes from `frontend/tailwind.config.js`, and reuse the classes in `frontend/src/index.css` (`.comic-panel`, `.comic-shadow`, `.comic-badge`, `.halftone-bg`).
+- Do not use soft shadows (`shadow-lg`), `backdrop-blur`, or smooth gradients.
+- `DetectionBox` coordinates are normalized (`0.0` to `1.0`), so the overlay fits any screen or video size. Handle `devicePixelRatio` whenever the canvas in `DroneViewport.tsx` is resized.
+- Check every change on desktop (3 columns), tablet (2 columns), and mobile (1 column), in light and dark mode.

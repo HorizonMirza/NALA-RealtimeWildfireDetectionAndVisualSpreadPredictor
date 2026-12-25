@@ -1,7 +1,6 @@
 # Realtime Wildfire Detection & Visual Spread Predictor
 
 **Live:** [nala-wildfire.vercel.app](https://nala-wildfire.vercel.app)  
-**API Health:** [Railway Backend](https://nala-realtimewildfiredetectionandvisualspreadpre-production.up.railway.app/health)  
 **Manual Book:** [Download PDF](https://raw.githubusercontent.com/HorizonMirza/NALA-RealtimeWildfireDetectionAndVisualSpreadPredictor/main/documentation/Manual%20Book%20-%20NALA.pdf)
 
 <table>
@@ -27,56 +26,17 @@
   </tr>
 </table>
 
-## Quick Start
+## Results
 
-You need Node.js 22 or newer, and Python 3.11 or newer for the backend.
+YOLO26s on the D-Fire test set (4,306 images):
 
-**Interface only, with simulated detections:**
-```bash
-cd frontend
-npm install
-echo "VITE_USE_MOCK=true" > .env
-npm run dev
-```
+| Class | mAP@0.5 | mAP@0.5:0.95 | Precision | Recall |
+|---|---:|---:|---:|---:|
+| **All** | **0.746** | **0.428** | **0.786** | **0.692** |
+| Smoke | 0.791 | 0.480 | 0.846 | 0.735 |
+| Fire | 0.701 | 0.376 | 0.726 | 0.648 |
 
-**With the real model**, start the backend first. It downloads the YOLO26s weights the first time it needs them.
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --port 8000
-```
-Then start the interface in a second terminal:
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
-Open <http://localhost:5173>. Tests and production setup are described in [DEPLOYMENT.md](documentation/DEPLOYMENT.md).
-
-## Accuracy and Limits
-
-- On the D-Fire test set (4,306 images), the deployed YOLO26s weights reach mAP@0.5 = 0.75, precision 0.79, and recall 0.69, so some fires and smoke are missed. See [EVALUATION.md](documentation/EVALUATION.md).
-- Wind and spread are estimates from movement in the picture. The km/h values are not calibrated measurements.
-- Compass points take the top of the picture as north. Camera movement counts as wind, so a moving drone changes the wind reading.
-- The spread arrow follows the inferred wind. Without a wind reading, such as on a photo, it shows `N (0 KM/H)`.
-
-NALA is a decision aid, not a replacement for official fire warnings.
-
-## Modules
-
-| Module | What's there |
-|---|---|
-| **Cover (`/welcome`)** | Pop-Art landing card with Zoom Blast transition into `/app` |
-| **Live Stream (`/app`)** | Real-time webcam/drone WebSocket feed & mobile front/back camera switch |
-| **Offline Upload (`/app`)** | Photo & video analysis with synced playback and live slider re-detection |
-| **Detection Settings** | Confidence, IoU, Spread Window, Wind Weight ($\alpha$), and `RESET DEFAULT` |
-| **Telemetry & Event Log** | Live FPS, active detections, expanding hotspots, wind vector, and log table |
-| **Save & Export** | Annotated `.mp4` / `.png` download (`0%`–`100%`) and Pop-Art Excel `.xls` export |
-| **404 Page** | Custom Pop-Art radar signal-lost fallback with quick return to `/welcome` |
+Details are in [EVALUATION.md](documentation/EVALUATION.md).
 
 ## Tech Stack
 

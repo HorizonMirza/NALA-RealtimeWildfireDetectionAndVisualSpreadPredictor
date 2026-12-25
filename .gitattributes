@@ -1,0 +1,5 @@
+# Show only the main languages in the GitHub language bar
+*.css linguist-detectable=false
+*.js linguist-detectable=false
+*.html linguist-detectable=false
+Dockerfile linguist-detectable=false

@@ -36,8 +36,6 @@ YOLO26s on the D-Fire test set (4,306 images):
 | Smoke | 0.791 | 0.480 | 0.846 | 0.735 |
 | Fire | 0.701 | 0.376 | 0.726 | 0.648 |
 
-Details are in [EVALUATION.md](documentation/EVALUATION.md).
-
 ## Tech Stack
 
 | Layer | Tools |

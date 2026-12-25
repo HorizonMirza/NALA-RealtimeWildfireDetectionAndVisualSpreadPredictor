@@ -63,7 +63,7 @@ export function ControlPanel({
     <aside
       className={`${className} comic-panel bg-bg-card p-2.5 flex flex-col justify-between gap-3 lg:gap-2 lg:min-h-0 lg:h-full lg:overflow-hidden`}
     >
-      <div className="flex flex-col gap-2 min-h-0">
+      <div className="flex flex-col gap-2 short:gap-1 min-h-0 short:overflow-y-auto comic-scroll">
         {/* Mode Switch */}
         <section className="flex flex-col gap-1">
           <span className="font-headline text-title-md uppercase tracking-wide leading-none">
@@ -117,7 +117,7 @@ export function ControlPanel({
                 setIsDragging(false);
                 handleFiles(e.dataTransfer.files);
               }}
-              className={`border-[3px] border-dashed border-ink-black px-2 py-2.5 rounded-sm flex flex-col items-center justify-center text-center gap-0.5 cursor-pointer transition-colors duration-snap ${
+              className={`border-[3px] border-dashed border-ink-black px-2 py-2.5 short:py-1 rounded-sm flex flex-col short:flex-row items-center justify-center text-center gap-0.5 short:gap-2 cursor-pointer transition-colors duration-snap ${
                 isDragging ? 'bg-pop-yellow' : 'bg-bg-paper hover:bg-pop-yellow'
               }`}
             >
@@ -182,7 +182,7 @@ export function ControlPanel({
               type="button"
               disabled={isExportingVideo}
               onClick={onDownloadVideo}
-              className="relative overflow-hidden comic-shadow w-full bg-pop-blue text-on-pop-blue py-2 px-2 font-body text-[11px] uppercase font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-wait"
+              className="relative overflow-hidden comic-shadow w-full bg-pop-blue text-on-pop-blue py-2 short:py-1.5 px-2 font-body text-[11px] uppercase font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-wait"
             >
               {/* LD1: Pop-Art Striped Yellow Fill Bar while Saving */}
               {isExportingVideo && (

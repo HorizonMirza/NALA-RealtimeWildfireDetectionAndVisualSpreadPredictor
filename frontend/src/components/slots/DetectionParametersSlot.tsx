@@ -25,15 +25,15 @@ export function DetectionParametersSlot({
   return (
     <section
       aria-label="Detection Parameters"
-      className="border-[3px] border-ink-black bg-bg-paper p-2 rounded-sm flex flex-col gap-2"
+      className="border-[3px] border-ink-black bg-bg-paper p-2 short:p-1.5 rounded-sm flex flex-col gap-2 short:gap-1"
     >
       <h3 className="font-headline text-title-md uppercase tracking-wide leading-none">
         {t?.settings ?? 'SETTINGS'}
       </h3>
 
-      <div className="flex flex-col gap-3 bg-bg-card border-2 border-ink-black p-2.5">
+      <div className="flex flex-col gap-3 short:gap-1.5 bg-bg-card border-2 border-ink-black p-2.5 short:p-2">
         {/* 1. Confidence Threshold */}
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 short:gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.confidence ?? 'Confidence'}</span>
             <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
@@ -52,7 +52,7 @@ export function DetectionParametersSlot({
         </label>
 
         {/* 2. IoU Threshold */}
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 short:gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.iouThreshold ?? 'IoU Threshold'}</span>
             <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
@@ -71,7 +71,7 @@ export function DetectionParametersSlot({
         </label>
 
         {/* 3. Spread Window (Frames) */}
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 short:gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.spreadWindow ?? 'Spread Window'}</span>
             <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">
@@ -90,7 +90,7 @@ export function DetectionParametersSlot({
         </label>
 
         {/* 4. Fire vs. Smoke Wind Weight (Alpha) */}
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 short:gap-0.5">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
             <span>{t?.windWeight ?? 'Wind Weight (α)'}</span>
             <span className="bg-pop-yellow text-on-pop-yellow border border-ink-black px-1.5 py-0.5 tabular-nums leading-none">

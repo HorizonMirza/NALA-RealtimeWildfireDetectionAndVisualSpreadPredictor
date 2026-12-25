@@ -4,6 +4,10 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: {
+        // Laptops where the left panel would not fit (e.g. 1920x1080 at 150% zoom)
+        short: { raw: '(min-width: 1024px) and (max-height: 640px)' },
+      },
       colors: {
         'bg-paper': '#FAF5E8',
         'bg-card': '#FFFFFF',
